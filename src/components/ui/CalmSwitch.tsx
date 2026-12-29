@@ -89,6 +89,7 @@ export function CalmSwitch({
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
       style={[
         styles.track,
         {

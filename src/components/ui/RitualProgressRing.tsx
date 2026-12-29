@@ -250,8 +250,8 @@ export function RitualProgressRing({
           />
         ) : null}
 
-        {/* Optional luminous leading glow tip */}
-        {showGlowDot && renderedProgress > 0.01 ? (
+        {/* Optional luminous leading glow tip (strictly between 0% and 100%) */}
+        {showGlowDot && renderedProgress > 0.005 && renderedProgress < 0.999 ? (
           <>
             <Circle
               cx={dotX}

@@ -29,7 +29,10 @@ import {
   HabitCard,
   TimePeriodTabs,
 } from '../components/ui';
-import { HABIT_TEMPLATES } from '../data/defaultRoutines';
+import {
+  HABIT_TEMPLATES,
+  createDefaultRoutines,
+} from '../data/defaultRoutines';
 import { useRoutines } from '../state/RoutineContext';
 import {
   MOTION,
@@ -70,7 +73,9 @@ const AMBIENT_CHOICES: ReadonlyArray<{
   { key: 'off', label: 'Silence' },
 ] as const;
 
-const DURATION_PRESETS: readonly number[] = [1, 2, 3, 5, 10, 15, 20] as const;
+const DURATION_PRESETS: readonly number[] = [
+  1, 2, 3, 4, 5, 6, 8, 10, 15, 20,
+] as const;
 
 const PERIOD_NAMES: Record<RoutinePeriod, string> = {
   morning: 'Morning',
@@ -139,6 +144,9 @@ export function CustomizeRoutineModal({
   const routine = routines[activePeriod];
   const scrollRef = useRef<ScrollView | null>(null);
   const formSectionYRef = useRef<number>(0);
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const limitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sheetOpacity = useRef(new Animated.Value(0)).current;
   const sheetTranslateY = useRef(new Animated.Value(28)).current;
@@ -149,14 +157,44 @@ export function CustomizeRoutineModal({
   const [habitCue, setHabitCue] = useState<string>('');
   const [habitDuration, setHabitDuration] = useState<number>(3);
   const [habitIcon, setHabitIcon] = useState<HabitIconKey>('sparkle');
+  const [routineTitleDraft, setRoutineTitleDraft] = useState<string>(
+    routine.title
+  );
+  const [routineSubtitleDraft, setRoutineSubtitleDraft] = useState<string>(
+    routine.subtitle
+  );
+  const [limitNotice, setLimitNotice] = useState<string | null>(null);
   const [undoEntry, setUndoEntry] = useState<{
     period: RoutinePeriod;
     habit: HabitItem;
     index: number;
+    wasCompleted: boolean;
   } | null>(null);
   const [recentlyAddedTemplateId, setRecentlyAddedTemplateId] = useState<
     string | null
   >(null);
+
+  const defaultIconForPeriod = (period: RoutinePeriod): HabitIconKey =>
+    period === 'morning' ? 'sun' : period === 'afternoon' ? 'leaf' : 'moon';
+
+  const showLimitNotice = (): void => {
+    setLimitNotice('Maximum 25 steps per routine');
+    if (limitTimerRef.current) {
+      clearTimeout(limitTimerRef.current);
+    }
+    limitTimerRef.current = setTimeout(() => {
+      setLimitNotice(null);
+    }, 3200);
+  };
+
+  // Clean up all timers on unmount.
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+      if (limitTimerRef.current) clearTimeout(limitTimerRef.current);
+    };
+  }, []);
 
   // Smooth spring entrance matching Soundscape & Rhythm sheets.
   useEffect(() => {
@@ -209,20 +247,65 @@ export function CustomizeRoutineModal({
     sheetScale,
   ]);
 
-  // Clear inline edit state when period switches or modal closes.
+  // Clear transient inline edit/undo/toast state when period switches or modal toggles.
   useEffect(() => {
     setEditingHabitId(null);
     setHabitTitle('');
     setHabitCue('');
     setHabitDuration(3);
-    setHabitIcon(
-      activePeriod === 'morning'
-        ? 'sun'
-        : activePeriod === 'afternoon'
-        ? 'leaf'
-        : 'moon'
-    );
+    setHabitIcon(defaultIconForPeriod(activePeriod));
+    setUndoEntry(null);
+    setRecentlyAddedTemplateId(null);
+    setLimitNotice(null);
+    if (addedTimerRef.current) {
+      clearTimeout(addedTimerRef.current);
+      addedTimerRef.current = null;
+    }
   }, [activePeriod, visible]);
+
+  // Sync buffered routine title & subtitle drafts whenever period/visibility/routine meta resets.
+  useEffect(() => {
+    setRoutineTitleDraft(routine.title);
+    setRoutineSubtitleDraft(routine.subtitle);
+  }, [activePeriod, visible, routine.title, routine.subtitle]);
+
+  const commitRoutineMetaDraft = (targetPeriod: RoutinePeriod = activePeriod): void => {
+    const targetRoutine = routines[targetPeriod];
+    const trimmedTitle = routineTitleDraft.trim();
+    const resolvedTitle =
+      trimmedTitle.length > 0
+        ? trimmedTitle
+        : createDefaultRoutines()[targetPeriod].title;
+    const trimmedSubtitle = routineSubtitleDraft.trim();
+
+    if (resolvedTitle !== routineTitleDraft) {
+      setRoutineTitleDraft(resolvedTitle);
+    }
+
+    if (
+      resolvedTitle !== targetRoutine.title ||
+      trimmedSubtitle !== targetRoutine.subtitle
+    ) {
+      updateRoutineMeta(targetPeriod, {
+        title: resolvedTitle,
+        subtitle: trimmedSubtitle,
+      });
+    }
+  };
+
+  const handlePeriodChange = (nextPeriod: RoutinePeriod): void => {
+    if (nextPeriod === activePeriod) return;
+    commitRoutineMetaDraft(activePeriod);
+    setActivePeriod(nextPeriod);
+  };
+
+  const handleClose = (playTap = false): void => {
+    commitRoutineMetaDraft(activePeriod);
+    if (playTap) {
+      void soundEngine.playSfx('tap_wood');
+    }
+    onClose();
+  };
 
   const completedPeriodsMap = useMemo(
     () => ({
@@ -263,7 +346,9 @@ export function CustomizeRoutineModal({
     setHabitCue(habit.cue);
     setHabitDuration(habit.durationMinutes);
     setHabitIcon(habit.icon);
-    setTimeout(() => {
+    setLimitNotice(null);
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
       scrollRef.current?.scrollTo({
         y: Math.max(0, formSectionYRef.current - 12),
         animated: true,
@@ -277,6 +362,8 @@ export function CustomizeRoutineModal({
     setHabitTitle('');
     setHabitCue('');
     setHabitDuration(3);
+    setHabitIcon(defaultIconForPeriod(activePeriod));
+    setLimitNotice(null);
   };
 
   const handleSubmitHabit = (): void => {
@@ -291,6 +378,10 @@ export function CustomizeRoutineModal({
         icon: habitIcon,
       });
       setEditingHabitId(null);
+      setHabitTitle('');
+      setHabitCue('');
+      setHabitDuration(3);
+      setLimitNotice(null);
     } else {
       const created = addHabit(activePeriod, {
         title: trimmed,
@@ -298,14 +389,17 @@ export function CustomizeRoutineModal({
         durationMinutes: habitDuration,
         icon: habitIcon,
       });
-      if (created) {
-        void soundEngine.playSfx('habit_complete');
+      if (!created) {
+        void soundEngine.playSfx('gentle_undo');
+        showLimitNotice();
+        return;
       }
+      void soundEngine.playSfx('habit_complete');
+      setHabitTitle('');
+      setHabitCue('');
+      setHabitDuration(3);
+      setLimitNotice(null);
     }
-
-    setHabitTitle('');
-    setHabitCue('');
-    setHabitDuration(3);
   };
 
   const handleDeleteHabit = (habitId: string): void => {
@@ -317,7 +411,9 @@ export function CustomizeRoutineModal({
         period: activePeriod,
         habit: removed.habit,
         index: removed.index,
+        wasCompleted: removed.wasCompleted,
       });
+      setLimitNotice(null);
     }
     if (editingHabitId === habitId) {
       setEditingHabitId(null);
@@ -329,7 +425,12 @@ export function CustomizeRoutineModal({
 
   const handleUndoDelete = (): void => {
     if (!undoEntry) return;
-    restoreHabit(undoEntry.period, undoEntry.habit, undoEntry.index);
+    restoreHabit(
+      undoEntry.period,
+      undoEntry.habit,
+      undoEntry.index,
+      undoEntry.wasCompleted
+    );
     void soundEngine.playSfx('gentle_undo');
     triggerHaptic('soft');
     setUndoEntry(null);
@@ -344,15 +445,36 @@ export function CustomizeRoutineModal({
       durationMinutes: tpl.durationMinutes,
       icon: tpl.icon,
     });
-    if (created) {
-      void soundEngine.playSfx('habit_complete');
+    if (!created) {
+      void soundEngine.playSfx('gentle_undo');
+      showLimitNotice();
+      return;
     }
+    void soundEngine.playSfx('habit_complete');
+    setLimitNotice(null);
     setRecentlyAddedTemplateId(templateId);
-    setTimeout(() => {
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = setTimeout(() => {
       setRecentlyAddedTemplateId((current) =>
         current === templateId ? null : current
       );
     }, 1500);
+  };
+
+  const handleRestoreDefaults = (): void => {
+    setUndoEntry(null);
+    setRecentlyAddedTemplateId(null);
+    setEditingHabitId(null);
+    setHabitTitle('');
+    setHabitCue('');
+    setHabitDuration(3);
+    setHabitIcon(defaultIconForPeriod(activePeriod));
+    setLimitNotice(null);
+    if (addedTimerRef.current) {
+      clearTimeout(addedTimerRef.current);
+      addedTimerRef.current = null;
+    }
+    resetRoutineToDefault(activePeriod);
   };
 
   return (
@@ -360,7 +482,7 @@ export function CustomizeRoutineModal({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={() => handleClose(false)}
     >
       <KeyboardAvoidingView
         style={styles.flex}
@@ -379,7 +501,7 @@ export function CustomizeRoutineModal({
         >
           <Pressable
             style={StyleSheet.absoluteFillObject}
-            onPress={onClose}
+            onPress={() => handleClose(false)}
             accessibilityLabel="Close customize routine modal"
           />
 
@@ -442,10 +564,7 @@ export function CustomizeRoutineModal({
                 </Text>
               </View>
               <Pressable
-                onPress={() => {
-                  void soundEngine.playSfx('tap_wood');
-                  onClose();
-                }}
+                onPress={() => handleClose(true)}
                 hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel="Close customize routine"
@@ -467,7 +586,7 @@ export function CustomizeRoutineModal({
             <View style={styles.tabsWrap}>
               <TimePeriodTabs
                 value={activePeriod}
-                onChange={setActivePeriod}
+                onChange={handlePeriodChange}
                 completedPeriods={completedPeriodsMap}
               />
             </View>
@@ -518,6 +637,28 @@ export function CustomizeRoutineModal({
               </View>
             ) : null}
 
+            {/* Inline Step Limit Notice */}
+            {limitNotice ? (
+              <View
+                style={[
+                  styles.limitBanner,
+                  {
+                    backgroundColor: theme.colors.accentSoft,
+                    borderColor: theme.colors.accentPrimary,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    typography.caption,
+                    { color: theme.colors.accentPrimary, fontWeight: '600' },
+                  ]}
+                >
+                  {limitNotice}
+                </Text>
+              </View>
+            ) : null}
+
             <ScrollView
               ref={scrollRef}
               style={styles.scrollView}
@@ -548,24 +689,40 @@ export function CustomizeRoutineModal({
 
               {routine.habits.length > 0 ? (
                 <View style={styles.stepsStack}>
-                  {routine.habits.map((habit, index) => (
-                    <HabitCard
-                      key={habit.id}
-                      title={habit.title}
-                      cue={habit.cue}
-                      durationMinutes={habit.durationMinutes}
-                      icon={habit.icon}
-                      editMode
-                      canMoveUp={index > 0}
-                      canMoveDown={index < routine.habits.length - 1}
-                      onEdit={() => handleStartEditHabit(habit)}
-                      onMoveUp={() => reorderHabit(activePeriod, habit.id, 'up')}
-                      onMoveDown={() =>
-                        reorderHabit(activePeriod, habit.id, 'down')
-                      }
-                      onDelete={() => handleDeleteHabit(habit.id)}
-                    />
-                  ))}
+                  {routine.habits.map((habit, index) => {
+                    const isEditing = editingHabitId === habit.id;
+                    return (
+                      <View
+                        key={habit.id}
+                        style={
+                          isEditing
+                            ? [
+                                styles.editingCardWrap,
+                                { borderColor: theme.colors.accentPrimary },
+                              ]
+                            : undefined
+                        }
+                      >
+                        <HabitCard
+                          title={habit.title}
+                          cue={habit.cue}
+                          durationMinutes={habit.durationMinutes}
+                          icon={habit.icon}
+                          editMode
+                          canMoveUp={index > 0}
+                          canMoveDown={index < routine.habits.length - 1}
+                          onEdit={() => handleStartEditHabit(habit)}
+                          onMoveUp={() =>
+                            reorderHabit(activePeriod, habit.id, 'up')
+                          }
+                          onMoveDown={() =>
+                            reorderHabit(activePeriod, habit.id, 'down')
+                          }
+                          onDelete={() => handleDeleteHabit(habit.id)}
+                        />
+                      </View>
+                    );
+                  })}
                 </View>
               ) : (
                 <GlassCard
@@ -643,6 +800,9 @@ export function CustomizeRoutineModal({
                       onChangeText={setHabitTitle}
                       placeholder="e.g., Step outside for morning sky light"
                       placeholderTextColor={theme.colors.textMuted}
+                      accessibilityLabel="Step name"
+                      returnKeyType="done"
+                      onSubmitEditing={handleSubmitHabit}
                       maxLength={80}
                       style={[
                         styles.input,
@@ -670,9 +830,13 @@ export function CustomizeRoutineModal({
                       onChangeText={setHabitCue}
                       placeholder="e.g., Take three unhurried breaths by the window"
                       placeholderTextColor={theme.colors.textMuted}
+                      accessibilityLabel="Gentle cue"
+                      multiline
+                      textAlignVertical="top"
                       maxLength={140}
                       style={[
                         styles.input,
+                        styles.cueMultilineInput,
                         typography.bodyRegular,
                         {
                           color: theme.colors.textPrimary,
@@ -991,12 +1155,12 @@ export function CustomizeRoutineModal({
                     Routine Name
                   </Text>
                   <TextInput
-                    value={routine.title}
-                    onChangeText={(text) =>
-                      updateRoutineMeta(activePeriod, { title: text })
-                    }
+                    value={routineTitleDraft}
+                    onChangeText={setRoutineTitleDraft}
+                    onBlur={() => commitRoutineMetaDraft(activePeriod)}
                     placeholder="Routine name"
                     placeholderTextColor={theme.colors.textMuted}
+                    accessibilityLabel="Routine name"
                     maxLength={80}
                     style={[
                       styles.input,
@@ -1020,12 +1184,12 @@ export function CustomizeRoutineModal({
                     Intention Subtitle
                   </Text>
                   <TextInput
-                    value={routine.subtitle}
-                    onChangeText={(text) =>
-                      updateRoutineMeta(activePeriod, { subtitle: text })
-                    }
+                    value={routineSubtitleDraft}
+                    onChangeText={setRoutineSubtitleDraft}
+                    onBlur={() => commitRoutineMetaDraft(activePeriod)}
                     placeholder="A calming reminder of how you want to feel"
                     placeholderTextColor={theme.colors.textMuted}
+                    accessibilityLabel="Intention subtitle"
                     maxLength={140}
                     multiline
                     textAlignVertical="top"
@@ -1157,7 +1321,7 @@ export function CustomizeRoutineModal({
               {/* Restore Defaults */}
               <View style={styles.restoreRow}>
                 <Pressable
-                  onPress={() => resetRoutineToDefault(activePeriod)}
+                  onPress={handleRestoreDefaults}
                   hitSlop={10}
                   accessibilityRole="button"
                 >
@@ -1192,10 +1356,7 @@ export function CustomizeRoutineModal({
             >
               <CalmButton
                 label="Done"
-                onPress={() => {
-                  void soundEngine.playSfx('tap_wood');
-                  onClose();
-                }}
+                onPress={() => handleClose(true)}
                 variant="primary"
                 size="md"
                 fullWidth
@@ -1287,6 +1448,20 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radii.pill,
   },
+  limitBanner: {
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  editingCardWrap: {
+    borderWidth: 1.5,
+    borderRadius: radii.card + 2,
+    padding: 2,
+  },
   scrollView: {
     flexShrink: 1,
   },
@@ -1317,6 +1492,11 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
+  },
+  cueMultilineInput: {
+    minHeight: 54,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
   multilineInput: {
     minHeight: 68,

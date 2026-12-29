@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Line, Path } from 'react-native-svg';
@@ -128,6 +129,8 @@ export function GuidedRitualScreen({
   onClose,
 }: GuidedRitualScreenProps): React.ReactElement {
   const insets = useSafeAreaInsets();
+  const { height: viewportHeight } = useWindowDimensions();
+  const isCompactHeight = viewportHeight < 700;
   const theme = getTheme(period);
   const reducedMotion = useReducedMotion();
   const audio = useSoundEngine();
@@ -135,7 +138,6 @@ export function GuidedRitualScreen({
     routines,
     todayCheckin,
     toggleHabitComplete,
-    completePeriodRitual,
     updateTodayReflection,
   } = useRoutines();
 
@@ -147,61 +149,89 @@ export function GuidedRitualScreen({
   const [remainingSeconds, setRemainingSeconds] = useState<number>(180);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [breathPhase, setBreathPhase] = useState<BreathPhase>('inhale');
-  const [completedSessionSteps, setCompletedSessionSteps] = useState<string[]>(
-    []
-  );
+  const [replayAll, setReplayAll] = useState<boolean>(false);
   const [isCelebration, setIsCelebration] = useState<boolean>(false);
   const [selectedMood, setSelectedMood] = useState<MoodKey | ''>('');
   const [reflection, setReflection] = useState<string>('');
 
   const timerZeroNotifiedRef = useRef<boolean>(false);
-  const celebrationSavedRef = useRef<boolean>(false);
   const breathTextOpacity = useRef(new Animated.Value(1)).current;
 
-  const enterCelebration = useCallback(
-    (playSound = true) => {
-      setIsCelebration(true);
-      if (!celebrationSavedRef.current) {
-        celebrationSavedRef.current = true;
-        completePeriodRitual(period);
-        triggerHaptic('celebrate');
+  const findNextUnfinishedIndex = useCallback(
+    (fromIndex: number, completedIds: readonly string[], isReplay: boolean): number => {
+      if (isReplay) {
+        return fromIndex + 1 < habits.length ? fromIndex + 1 : -1;
       }
-      if (playSound) {
-        void soundEngine.playSfx('ritual_complete');
+      for (let i = fromIndex + 1; i < habits.length; i += 1) {
+        if (!completedIds.includes(habits[i].id)) {
+          return i;
+        }
       }
+      return -1;
     },
-    [completePeriodRitual, period]
+    [habits]
   );
+
+  const enterCelebration = useCallback((playSound = true) => {
+    setIsCelebration(true);
+    triggerHaptic('celebrate');
+    if (playSound) {
+      void soundEngine.playSfx('ritual_complete');
+    }
+  }, []);
 
   // Initialize guided ritual whenever modal becomes visible.
   useEffect(() => {
     if (!visible) return;
+
+    const allAlreadyDone =
+      habits.length > 0 &&
+      habits.every((h) => todayCheckin.completedHabitIds.includes(h.id));
+    setReplayAll(allAlreadyDone);
 
     const safeIndex = Math.max(
       0,
       Math.min(initialStepIndex, Math.max(0, habits.length - 1))
     );
     const firstHabit = habits[safeIndex];
-    const initialDuration = (firstHabit?.durationMinutes ?? 3) * 60;
+    const initialDuration = Math.max(60, (firstHabit?.durationMinutes ?? 3) * 60);
 
     setStepIndex(safeIndex);
     setTotalSeconds(initialDuration);
     setRemainingSeconds(initialDuration);
     setIsPaused(false);
     setBreathPhase('inhale');
-    setCompletedSessionSteps([]);
     setSelectedMood(todayCheckin.mood ?? '');
     setReflection(todayCheckin.reflection ?? '');
     timerZeroNotifiedRef.current = false;
-    celebrationSavedRef.current = false;
 
     if (habits.length === 0) {
-      enterCelebration(false);
+      onClose();
     } else {
       setIsCelebration(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, period, initialStepIndex]);
+
+  // Clamp stepIndex safely if habits shrink while modal is open.
+  useEffect(() => {
+    if (!visible || isCelebration) return;
+    if (habits.length === 0) {
+      onClose();
+      return;
+    }
+    if (stepIndex >= habits.length) {
+      const clampedIndex = habits.length - 1;
+      const clampedHabit = habits[clampedIndex];
+      const durationSec = Math.max(60, clampedHabit.durationMinutes * 60);
+      setStepIndex(clampedIndex);
+      setTotalSeconds(durationSec);
+      setRemainingSeconds(durationSec);
+      setIsPaused(false);
+      setBreathPhase('inhale');
+      timerZeroNotifiedRef.current = false;
+    }
+  }, [visible, isCelebration, habits, stepIndex, onClose]);
 
   // Softly cross-dissolve the breath cue whenever BreathingLotusOrb shifts phase.
   useEffect(() => {
@@ -235,41 +265,60 @@ export function GuidedRitualScreen({
     [currentHabit]
   );
 
+  const completedInPeriodCount = useMemo(
+    () =>
+      habits.filter((h) => todayCheckin.completedHabitIds.includes(h.id))
+        .length,
+    [habits, todayCheckin.completedHabitIds]
+  );
+
+  const isTimerFinished = remainingSeconds <= 0;
+
   // Reset countdown cleanly when advancing to a different step.
-  const loadStep = (nextIndex: number): void => {
-    const next = habits[nextIndex];
-    if (!next) {
-      enterCelebration(true);
+  const loadStep = useCallback(
+    (nextIndex: number): void => {
+      const next = habits[nextIndex];
+      if (!next) {
+        enterCelebration(true);
+        return;
+      }
+      const durationSec = Math.max(60, next.durationMinutes * 60);
+      setStepIndex(nextIndex);
+      setTotalSeconds(durationSec);
+      setRemainingSeconds(durationSec);
+      setIsPaused(false);
+      setBreathPhase('inhale');
+      timerZeroNotifiedRef.current = false;
+    },
+    [habits, enterCelebration]
+  );
+
+  // Live 1-second countdown interval — stops cleanly once remainingSeconds reaches 0.
+  useEffect(() => {
+    if (!visible || isCelebration || isPaused || !currentHabit || isTimerFinished) {
       return;
     }
-    const durationSec = Math.max(60, next.durationMinutes * 60);
-    setStepIndex(nextIndex);
-    setTotalSeconds(durationSec);
-    setRemainingSeconds(durationSec);
-    setIsPaused(false);
-    setBreathPhase('inhale');
-    timerZeroNotifiedRef.current = false;
-  };
-
-  // Live 1-second countdown interval.
-  useEffect(() => {
-    if (!visible || isCelebration || isPaused || !currentHabit) return;
 
     const id = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          if (!timerZeroNotifiedRef.current) {
-            timerZeroNotifiedRef.current = true;
-            void soundEngine.playSfx('habit_complete');
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRemainingSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
 
     return () => clearInterval(id);
-  }, [visible, isCelebration, isPaused, currentHabit]);
+  }, [visible, isCelebration, isPaused, currentHabit, isTimerFinished]);
+
+  // Play gentle completion chime once when timer reaches 00:00 (outside state updater).
+  useEffect(() => {
+    if (
+      visible &&
+      !isCelebration &&
+      currentHabit &&
+      remainingSeconds === 0 &&
+      !timerZeroNotifiedRef.current
+    ) {
+      timerZeroNotifiedRef.current = true;
+      void soundEngine.playSfx('habit_complete');
+    }
+  }, [visible, isCelebration, currentHabit, remainingSeconds]);
 
   const timerProgress = useMemo(() => {
     if (totalSeconds <= 0) return 1;
@@ -280,10 +329,12 @@ export function GuidedRitualScreen({
   }, [remainingSeconds, totalSeconds]);
 
   const overallStepProgress = useMemo(() => {
-    if (isCelebration) return 1;
+    if (isCelebration) {
+      return habits.length > 0 ? completedInPeriodCount / habits.length : 1;
+    }
     if (habits.length === 0) return 1;
     return (stepIndex + timerProgress) / habits.length;
-  }, [habits.length, isCelebration, stepIndex, timerProgress]);
+  }, [habits.length, isCelebration, completedInPeriodCount, stepIndex, timerProgress]);
 
   const handleToggleAmbient = (): void => {
     void soundEngine.playSfx('tap_wood');
@@ -296,7 +347,18 @@ export function GuidedRitualScreen({
     }
   };
 
-  const handleTogglePause = (): void => {
+  const handleTogglePauseOrRestart = (): void => {
+    if (isTimerFinished && currentHabit) {
+      const durationSec = Math.max(60, currentHabit.durationMinutes * 60);
+      void soundEngine.playSfx('tap_wood');
+      triggerHaptic('soft');
+      setTotalSeconds(durationSec);
+      setRemainingSeconds(durationSec);
+      setIsPaused(false);
+      setBreathPhase('inhale');
+      timerZeroNotifiedRef.current = false;
+      return;
+    }
     void soundEngine.playSfx(!isPaused ? 'gentle_undo' : 'tap_wood');
     triggerHaptic('soft');
     setIsPaused((prev) => !prev);
@@ -304,36 +366,48 @@ export function GuidedRitualScreen({
 
   const handleCompleteStep = (): void => {
     if (!currentHabit) {
-      enterCelebration(true);
+      onClose();
       return;
     }
 
-    if (!todayCheckin.completedHabitIds.includes(currentHabit.id)) {
-      toggleHabitComplete(period, currentHabit.id);
+    const alreadyDone = todayCheckin.completedHabitIds.includes(currentHabit.id);
+    if (!alreadyDone) {
+      toggleHabitComplete(period, currentHabit.id, { silent: true });
     }
 
-    setCompletedSessionSteps((prev) =>
-      prev.includes(currentHabit.id) ? prev : [...prev, currentHabit.id]
-    );
+    const nextCompletedIds = alreadyDone
+      ? todayCheckin.completedHabitIds
+      : [...todayCheckin.completedHabitIds, currentHabit.id];
 
-    const nextIndex = stepIndex + 1;
-    if (nextIndex >= habits.length) {
-      enterCelebration(true);
-    } else {
+    const nextIndex = findNextUnfinishedIndex(stepIndex, nextCompletedIds, replayAll);
+    if (nextIndex !== -1) {
       void soundEngine.playSfx('step_transition');
+      triggerHaptic('soft');
       loadStep(nextIndex);
+    } else {
+      enterCelebration(true);
     }
   };
 
   const handleSkipStep = (): void => {
     void soundEngine.playSfx('gentle_undo');
     triggerHaptic('soft');
-    const nextIndex = stepIndex + 1;
-    if (nextIndex >= habits.length) {
-      enterCelebration(true);
-    } else {
+    const nextIndex = findNextUnfinishedIndex(
+      stepIndex,
+      todayCheckin.completedHabitIds,
+      replayAll
+    );
+    if (nextIndex !== -1) {
       loadStep(nextIndex);
+      return;
     }
+
+    if (completedInPeriodCount === 0) {
+      onClose();
+      return;
+    }
+
+    enterCelebration(true);
   };
 
   const handleSelectMood = (moodKey: MoodKey): void => {
@@ -353,12 +427,35 @@ export function GuidedRitualScreen({
   };
 
   const handleFinishCelebration = (): void => {
-    completePeriodRitual(period, selectedMood, reflection);
+    updateTodayReflection(selectedMood, reflection);
     void soundEngine.playSfx('tap_wood');
     onClose();
   };
 
-  const isLastStep = stepIndex >= habits.length - 1;
+  const nextStepIndex = useMemo(
+    () =>
+      findNextUnfinishedIndex(
+        stepIndex,
+        todayCheckin.completedHabitIds,
+        replayAll
+      ),
+    [findNextUnfinishedIndex, stepIndex, todayCheckin.completedHabitIds, replayAll]
+  );
+  const isLastStep = nextStepIndex === -1;
+
+  const isPartialCelebration =
+    habits.length > 0 && completedInPeriodCount < habits.length;
+  const celebrationHeadline = isPartialCelebration
+    ? `A quiet pause · ${completedInPeriodCount} of ${habits.length} tended`
+    : CELEBRATION_HEADLINES[period];
+  const celebrationSubtitle = isPartialCelebration
+    ? 'Every step you tended counts — return whenever the moment feels right.'
+    : CELEBRATION_SUBTITLES[period];
+
+  const lotusSize = isCompactHeight ? 158 : 186;
+  const ringSize = isCompactHeight ? 140 : 162;
+  const mistDiscSize = isCompactHeight ? 126 : 146;
+  const ringWrapSize = isCompactHeight ? 162 : 190;
 
   return (
     <Modal
@@ -405,7 +502,7 @@ export function GuidedRitualScreen({
 
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View
             style={[
@@ -417,7 +514,12 @@ export function GuidedRitualScreen({
             ]}
           >
             {/* Top Minimal Navigation Bar */}
-            <View style={styles.topBar}>
+            <View
+              style={[
+                styles.topBar,
+                isCompactHeight && { marginBottom: spacing.sm },
+              ]}
+            >
               <Pressable
                 onPress={handleDismiss}
                 hitSlop={10}
@@ -438,15 +540,13 @@ export function GuidedRitualScreen({
                 <CloseGlyph color={theme.colors.textPrimary} />
               </Pressable>
 
-              {/* Dewdrop step progress dots */}
+              {/* Dewdrop step progress dots — reflects honest completion only */}
               <View style={styles.dewdropRow}>
                 {habits.map((habit, idx) => {
                   const isActive = !isCelebration && idx === stepIndex;
-                  const isDone =
-                    isCelebration ||
-                    idx < stepIndex ||
-                    completedSessionSteps.includes(habit.id) ||
-                    todayCheckin.completedHabitIds.includes(habit.id);
+                  const isDone = todayCheckin.completedHabitIds.includes(
+                    habit.id
+                  );
 
                   return (
                     <View
@@ -541,7 +641,7 @@ export function GuidedRitualScreen({
                       { color: theme.colors.textPrimary, fontSize: 27, lineHeight: 33 },
                     ]}
                   >
-                    {CELEBRATION_HEADLINES[period]}
+                    {celebrationHeadline}
                   </Text>
 
                   <Text
@@ -554,7 +654,7 @@ export function GuidedRitualScreen({
                       },
                     ]}
                   >
-                    {CELEBRATION_SUBTITLES[period]}
+                    {celebrationSubtitle}
                   </Text>
 
                   <Text
@@ -612,6 +712,7 @@ export function GuidedRitualScreen({
                     onChangeText={setReflection}
                     placeholder="One soft thought to carry forward..."
                     placeholderTextColor={theme.colors.textMuted}
+                    accessibilityLabel="Daily reflection note"
                     maxLength={300}
                     style={[
                       styles.reflectionInput,
@@ -678,10 +779,12 @@ export function GuidedRitualScreen({
                     ]}
                   >
                     <Text
+                      numberOfLines={2}
                       style={[
                         typography.displayHero,
                         styles.centeredText,
                         styles.canvasTitle,
+                        isCompactHeight && { fontSize: 23, lineHeight: 28 },
                         {
                           color: theme.colors.textPrimary,
                           textShadowColor: theme.isDark
@@ -695,6 +798,7 @@ export function GuidedRitualScreen({
 
                     {currentHabit.cue ? (
                       <Text
+                        numberOfLines={3}
                         style={[
                           typography.bodyRegular,
                           styles.centeredText,
@@ -713,11 +817,20 @@ export function GuidedRitualScreen({
                   </CrossFadeView>
 
                   {/* Ethereal Translucent Breathing Orb — Painting Glows Right Around & Through It */}
-                  <View style={styles.ringWrap}>
+                  <View
+                    style={[
+                      styles.ringWrap,
+                      {
+                        width: ringWrapSize,
+                        height: ringWrapSize,
+                        marginTop: isCompactHeight ? spacing.sm : spacing.md,
+                      },
+                    ]}
+                  >
                     <BreathingLotusOrb
-                      size={186}
+                      size={lotusSize}
                       period={period}
-                      paused={isPaused}
+                      paused={isPaused || isTimerFinished}
                       active={visible && !isCelebration}
                       onPhaseChange={setBreathPhase}
                       style={styles.lotusOrb}
@@ -727,6 +840,9 @@ export function GuidedRitualScreen({
                       style={[
                         styles.ringMistDisc,
                         {
+                          width: mistDiscSize,
+                          height: mistDiscSize,
+                          borderRadius: mistDiscSize / 2,
                           backgroundColor: theme.isDark
                             ? 'rgba(14, 17, 34, 0.48)'
                             : 'rgba(255, 250, 245, 0.50)',
@@ -736,22 +852,24 @@ export function GuidedRitualScreen({
                     />
 
                     <RitualProgressRing
+                      key={currentHabit.id}
                       progress={timerProgress}
-                      size={162}
+                      size={ringSize}
                       strokeWidth={6}
                       breathing={false}
-                      showGlowDot
+                      showGlowDot={timerProgress > 0 && timerProgress < 1}
                     >
                       <View style={styles.ringCenterContent}>
                         <HabitIcon
                           name={currentHabit.icon}
-                          size={22}
+                          size={isCompactHeight ? 20 : 22}
                           color={theme.colors.accentPrimary}
                         />
                         <Text
                           style={[
                             typography.displayTimer,
                             styles.compactTimerDigits,
+                            isCompactHeight && { fontSize: 30, lineHeight: 35 },
                             {
                               color: theme.colors.textPrimary,
                               textShadowColor: theme.isDark
@@ -773,7 +891,7 @@ export function GuidedRitualScreen({
                             },
                           ]}
                         >
-                          {remainingSeconds === 0
+                          {isTimerFinished
                             ? 'Ready when you are'
                             : isPaused
                             ? 'Paused'
@@ -787,7 +905,13 @@ export function GuidedRitualScreen({
                 </View>
 
                 {/* Open Art Window: Keeps Lower-Third Grounded Focal Painting 100% Unobstructed */}
-                <View style={styles.artWindowSpacer} pointerEvents="none" />
+                <View
+                  style={[
+                    styles.artWindowSpacer,
+                    isCompactHeight && { minHeight: 12 },
+                  ]}
+                  pointerEvents="none"
+                />
 
                 {/* Minimalist Floating Bottom Control Dock */}
                 <View style={styles.bottomControlDock}>
@@ -801,7 +925,7 @@ export function GuidedRitualScreen({
 
                   <View style={styles.secondaryDock}>
                     <Pressable
-                      onPress={handleTogglePause}
+                      onPress={handleTogglePauseOrRestart}
                       hitSlop={8}
                       accessibilityRole="button"
                       style={({ pressed }) => [
@@ -822,7 +946,11 @@ export function GuidedRitualScreen({
                           { color: theme.colors.textPrimary },
                         ]}
                       >
-                        {isPaused ? 'Resume' : 'Pause'}
+                        {isTimerFinished
+                          ? 'Restart'
+                          : isPaused
+                          ? 'Resume'
+                          : 'Pause'}
                       </Text>
                     </Pressable>
 

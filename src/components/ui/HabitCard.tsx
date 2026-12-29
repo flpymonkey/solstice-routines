@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
+  type ImageStyle,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -48,6 +50,21 @@ export interface HabitCardProps {
 }
 
 const CHECK_PATH_LENGTH = 16;
+
+type WebMaskedImageStyle = ImageStyle & {
+  maskImage?: string;
+  WebkitMaskImage?: string;
+};
+
+const WEB_ART_MASK: WebMaskedImageStyle =
+  Platform.OS === 'web'
+    ? {
+        maskImage:
+          'linear-gradient(to right, transparent 0%, transparent 26%, rgba(0,0,0,0.22) 48%, rgba(0,0,0,0.78) 76%, black 100%)',
+        WebkitMaskImage:
+          'linear-gradient(to right, transparent 0%, transparent 26%, rgba(0,0,0,0.22) 48%, rgba(0,0,0,0.78) 76%, black 100%)',
+      }
+    : {};
 
 function CheckGlyph({
   color,
@@ -160,6 +177,7 @@ export function HabitCard({
   const [burstKey, setBurstKey] = useState<number>(0);
 
   const prevCompleted = useRef(completed);
+  const userToggledRef = useRef(false);
 
   useEffect(() => {
     const listenerId = checkDrawAnim.addListener(({ value }) => {
@@ -171,16 +189,21 @@ export function HabitCard({
   }, [checkDrawAnim]);
 
   useEffect(() => {
-    if (completed && !prevCompleted.current) {
-      triggerHaptic('check');
+    const wasUserToggle = userToggledRef.current;
+    userToggledRef.current = false;
 
-      if (reducedMotion) {
+    let activeAnim: Animated.CompositeAnimation | null = null;
+
+    if (completed && !prevCompleted.current) {
+      if (!wasUserToggle || reducedMotion) {
         checkDrawAnim.setValue(1);
         checkScale.setValue(1);
+        rippleOpacity.setValue(0);
         prevCompleted.current = completed;
         return;
       }
 
+      triggerHaptic('check');
       setBurstKey((k) => k + 1);
 
       checkScale.setValue(0.76);
@@ -188,7 +211,7 @@ export function HabitCard({
       rippleOpacity.setValue(0.62);
       checkDrawAnim.setValue(0);
 
-      Animated.parallel([
+      activeAnim = Animated.parallel([
         // Check orb springBloom pop
         Animated.spring(checkScale, {
           toValue: 1,
@@ -245,20 +268,30 @@ export function HabitCard({
             useNativeDriver: false,
           }),
         ]),
-      ]).start();
+      ]);
+      activeAnim.start();
     } else if (!completed && prevCompleted.current) {
-      triggerHaptic('soft');
       checkDrawAnim.setValue(0);
-      if (!reducedMotion) {
-        checkScale.setValue(0.92);
-        Animated.spring(checkScale, {
-          toValue: 1,
-          ...springTactile,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }).start();
+      rippleOpacity.setValue(0);
+      if (wasUserToggle) {
+        triggerHaptic('soft');
+        if (!reducedMotion) {
+          checkScale.setValue(0.92);
+          activeAnim = Animated.spring(checkScale, {
+            toValue: 1,
+            ...springTactile,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          });
+          activeAnim.start();
+        }
       }
     }
+
     prevCompleted.current = completed;
+
+    return () => {
+      activeAnim?.stop();
+    };
   }, [
     completed,
     reducedMotion,
@@ -296,6 +329,11 @@ export function HabitCard({
     onPress?.();
   };
 
+  const handleCheckPress = (): void => {
+    userToggledRef.current = true;
+    onToggleComplete?.();
+  };
+
   const isCompletedRow = completed && !editMode;
   const hasEditActions = Boolean(onMoveUp || onMoveDown || onEdit || onDelete);
   const renderArtPeek = showArtPeek && !editMode;
@@ -308,31 +346,31 @@ export function HabitCard({
         ? [
             'rgba(27, 42, 50, 1)',
             'rgba(27, 42, 50, 1)',
-            'rgba(27, 42, 50, 0.74)',
-            'rgba(27, 42, 50, 0.28)',
-            'rgba(27, 42, 50, 0.06)',
+            'rgba(27, 42, 50, 0.80)',
+            'rgba(27, 42, 50, 0.58)',
+            'rgba(27, 42, 50, 0.44)',
           ]
         : [
             'rgba(228, 242, 235, 1)',
             'rgba(228, 242, 235, 1)',
             'rgba(228, 242, 235, 0.74)',
-            'rgba(228, 242, 235, 0.26)',
-            'rgba(228, 242, 235, 0.06)',
+            'rgba(228, 242, 235, 0.28)',
+            'rgba(228, 242, 235, 0.08)',
           ];
     }
     return theme.isDark
       ? [
           'rgba(30, 34, 61, 1)',
           'rgba(30, 34, 61, 1)',
-          'rgba(30, 34, 61, 0.68)',
-          'rgba(30, 34, 61, 0.22)',
-          'rgba(30, 34, 61, 0)',
+          'rgba(30, 34, 61, 0.78)',
+          'rgba(30, 34, 61, 0.54)',
+          'rgba(30, 34, 61, 0.42)',
         ]
       : [
           'rgba(255, 255, 255, 1)',
           'rgba(255, 255, 255, 1)',
           'rgba(255, 255, 255, 0.68)',
-          'rgba(255, 255, 255, 0.20)',
+          'rgba(255, 255, 255, 0.22)',
           'rgba(255, 255, 255, 0)',
         ];
   }, [isCompletedRow, theme.isDark]);
@@ -359,7 +397,7 @@ export function HabitCard({
           theme.shadows.card,
         ]}
       >
-        {/* Seamless right-aligned painterly backdrop dissolving smoothly into card surface on the left */}
+        {/* Full-bleed seam-free painterly backdrop dissolving smoothly into card surface on the left */}
         {renderArtPeek ? (
           <View pointerEvents="none" style={styles.artPeekClip}>
             <Image
@@ -367,20 +405,21 @@ export function HabitCard({
               resizeMode="cover"
               style={[
                 styles.artPeekImage,
+                WEB_ART_MASK,
                 {
                   opacity: isCompletedRow
                     ? theme.isDark
-                      ? 0.55
-                      : 0.45
+                      ? 0.52
+                      : 0.44
                     : theme.isDark
-                    ? 0.88
+                    ? 0.78
                     : 0.82,
                 },
               ]}
             />
             <LinearGradient
               colors={peekVeilColors}
-              locations={[0, 0.34, 0.56, 0.78, 1]}
+              locations={[0, 0.3, 0.56, 0.78, 1]}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={StyleSheet.absoluteFill}
@@ -388,15 +427,16 @@ export function HabitCard({
           </View>
         ) : null}
 
-        <Pressable
-          onPress={handlePrimaryPress}
-          onPressIn={handleCardPressIn}
-          onPressOut={handleCardPressOut}
-          disabled={!onPress && !(editMode && onEdit)}
-          accessibilityRole="button"
-          accessibilityLabel={`${title}, ${durationMinutes} minutes${isCompletedRow ? ', completed' : ''}`}
-          style={styles.topRow}
-        >
+        <View style={styles.topRow}>
+          <Pressable
+            onPress={handlePrimaryPress}
+            onPressIn={handleCardPressIn}
+            onPressOut={handleCardPressOut}
+            disabled={!onPress && !(editMode && onEdit)}
+            accessibilityRole="button"
+            accessibilityLabel={`${title}, ${durationMinutes} minutes${isCompletedRow ? ', completed' : ''}`}
+            style={styles.primaryArea}
+          >
           {/* Left bespoke icon badge */}
           <View
             style={[
@@ -495,13 +535,16 @@ export function HabitCard({
             ) : null}
           </View>
 
-          {/* Normal mode right tactile check orb + unclipped SparkleBurst */}
+          </Pressable>
+
+          {/* Sibling normal-mode tactile check orb + unclipped SparkleBurst (never nested inside card Pressable) */}
           {!editMode && onToggleComplete ? (
             <Pressable
-              onPress={onToggleComplete}
+              onPress={handleCheckPress}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: completed }}
+              aria-checked={completed}
               accessibilityLabel={`Mark ${title} as ${completed ? 'incomplete' : 'complete'}`}
               style={styles.checkTouchArea}
             >
@@ -540,7 +583,7 @@ export function HabitCard({
               </Animated.View>
             </Pressable>
           ) : null}
-        </Pressable>
+        </View>
 
         {/* Edit mode serene bottom action bar */}
         {editMode && hasEditActions ? (
@@ -665,11 +708,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   artPeekImage: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: '74%',
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
     height: '100%',
   },
   topRow: {
@@ -677,6 +717,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: 14,
     paddingHorizontal: 15,
+    gap: spacing.md,
+  },
+  primaryArea: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: spacing.md,
   },
   iconBadge: {

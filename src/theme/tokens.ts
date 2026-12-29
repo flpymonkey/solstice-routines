@@ -454,7 +454,7 @@ export function getTheme(period: TimePeriod): CircadianTheme {
 
 export function getCurrentTimePeriod(date: Date = new Date()): TimePeriod {
   const hour = date.getHours();
-  if (hour >= 5 && hour < 12) {
+  if (hour >= 4 && hour < 12) {
     return 'morning';
   }
   if (hour >= 12 && hour < 18) {

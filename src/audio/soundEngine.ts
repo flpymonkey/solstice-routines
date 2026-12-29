@@ -35,6 +35,10 @@ export interface SoundEngineState {
   isUnlocked: boolean;
 }
 
+export interface PlaySfxOptions {
+  forcePreview?: boolean;
+}
+
 export type SoundStateListener = (state: SoundEngineState) => void;
 
 export const SFX_ORDER: readonly SfxName[] = [
@@ -177,6 +181,20 @@ function getWebAudioContextCtor(): (new () => AudioContext) | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
+function anchorGainForRamp(gain: AudioParam, now: number): number {
+  const currentGain = Math.max(0.0001, gain.value);
+  if (
+    typeof (gain as { cancelAndHoldAtTime?: (t: number) => void }).cancelAndHoldAtTime ===
+    'function'
+  ) {
+    (gain as { cancelAndHoldAtTime: (t: number) => void }).cancelAndHoldAtTime(now);
+  } else {
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(currentGain, now);
+  }
+  return currentGain;
+}
+
 const AMBIENT_FADE_SECONDS = 1.2;
 
 // ---------------------------------------------------------------------------
@@ -206,6 +224,7 @@ class SolsticeSoundEngine {
   // Native expo-av state
   private nativeAudioConfigured = false;
   private nativeSfxCache = new Map<SfxName, ExpoAVSoundLike>();
+  private nativeSfxPending = new Map<SfxName, Promise<ExpoAVSoundLike | null>>();
   private nativeAmbientSound: ExpoAVSoundLike | null = null;
   private nativeAmbientPeriod: AmbientPeriod | null = null;
   private nativeFadeToken = 0;
@@ -291,8 +310,8 @@ class SolsticeSoundEngine {
     }
   }
 
-  public async playSfx(name: SfxName): Promise<void> {
-    if (this.masterMuted || !this.sfxEnabled) return;
+  public async playSfx(name: SfxName, options?: PlaySfxOptions): Promise<void> {
+    if (!options?.forcePreview && (this.masterMuted || !this.sfxEnabled)) return;
 
     if (Platform.OS === 'web') {
       await this.playWebSfx(name);
@@ -393,13 +412,6 @@ class SolsticeSoundEngine {
 
   public async previewAll(): Promise<void> {
     this.clearPreviewTimers();
-    if (!this.sfxEnabled) {
-      this.sfxEnabled = true;
-    }
-    if (this.masterMuted) {
-      this.masterMuted = false;
-    }
-    this.emit();
 
     const schedule: Array<{ name: SfxName; delayMs: number }> = [
       { name: 'tap_wood', delayMs: 0 },
@@ -413,7 +425,7 @@ class SolsticeSoundEngine {
     return new Promise<void>((resolve) => {
       schedule.forEach(({ name, delayMs }) => {
         const timer = setTimeout(() => {
-          void this.playSfx(name);
+          void this.playSfx(name, { forcePreview: true });
         }, delayMs);
         this.previewTimers.push(timer);
       });
@@ -450,20 +462,22 @@ class SolsticeSoundEngine {
     }
     this.gestureListenerAttached = true;
 
+    const unlockEvents = ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'] as const;
+
     const onGesture = () => {
       void this.unlock().then((unlocked) => {
         if (unlocked && typeof window !== 'undefined') {
-          window.removeEventListener('pointerdown', onGesture);
-          window.removeEventListener('touchstart', onGesture);
-          window.removeEventListener('keydown', onGesture);
+          unlockEvents.forEach((evt) => {
+            window.removeEventListener(evt, onGesture);
+          });
         }
       });
     };
 
     try {
-      window.addEventListener('pointerdown', onGesture, { passive: true });
-      window.addEventListener('touchstart', onGesture, { passive: true });
-      window.addEventListener('keydown', onGesture, { passive: true });
+      unlockEvents.forEach((evt) => {
+        window.addEventListener(evt, onGesture, { passive: true });
+      });
     } catch {
       // Non-standard DOM environment
     }
@@ -562,12 +576,13 @@ class SolsticeSoundEngine {
     if (this.webPinkNoiseBuffer && this.webPinkNoiseBuffer.sampleRate === ctx.sampleRate) {
       return this.webPinkNoiseBuffer;
     }
-    const length = Math.floor(ctx.sampleRate * 4.0);
-    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    const loopLength = Math.floor(ctx.sampleRate * 4.0);
     const xf = Math.floor(ctx.sampleRate * 0.55);
+    const totalLength = loopLength + xf;
+    const buffer = ctx.createBuffer(2, loopLength, ctx.sampleRate);
 
     for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
+      const raw = new Float32Array(totalLength);
       let b0 = 0;
       let b1 = 0;
       let b2 = 0;
@@ -577,7 +592,7 @@ class SolsticeSoundEngine {
       let b6 = 0;
       let seed = ch === 0 ? 133791 : 774219;
 
-      for (let i = 0; i < length; i++) {
+      for (let i = 0; i < totalLength; i++) {
         seed = (seed * 1664525 + 1013904223) >>> 0;
         const white = (seed / 0xffffffff) * 2 - 1;
         b0 = 0.99886 * b0 + white * 0.0555179;
@@ -586,15 +601,18 @@ class SolsticeSoundEngine {
         b3 = 0.8665 * b3 + white * 0.3104856;
         b4 = 0.55 * b4 + white * 0.5329522;
         b5 = -0.7616 * b5 - white * 0.016898;
-        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.075;
+        raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.075;
         b6 = white * 0.115926;
       }
 
-      // Equal-power cosine crossfade for mathematically seamless looping
+      // Equal-power cosine crossfade of tail [loopLength, loopLength + xf) into [0, xf),
+      // then copy only [0, loopLength) so the loop seam is mathematically continuous with zero tail replay.
+      const data = buffer.getChannelData(ch);
       for (let i = 0; i < xf; i++) {
         const theta = (Math.PI * 0.5 * i) / xf;
-        data[i] = data[i] * Math.sin(theta) + data[length - xf + i] * Math.cos(theta);
+        data[i] = raw[i] * Math.sin(theta) + raw[loopLength + i] * Math.cos(theta);
       }
+      data.set(raw.subarray(xf, loopLength), xf);
     }
 
     this.webPinkNoiseBuffer = buffer;
@@ -605,26 +623,30 @@ class SolsticeSoundEngine {
     if (this.webBrownNoiseBuffer && this.webBrownNoiseBuffer.sampleRate === ctx.sampleRate) {
       return this.webBrownNoiseBuffer;
     }
-    const length = Math.floor(ctx.sampleRate * 4.0);
-    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    const loopLength = Math.floor(ctx.sampleRate * 4.0);
     const xf = Math.floor(ctx.sampleRate * 0.55);
+    const totalLength = loopLength + xf;
+    const buffer = ctx.createBuffer(2, loopLength, ctx.sampleRate);
 
     for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
+      const raw = new Float32Array(totalLength);
       let acc = 0;
       let seed = ch === 0 ? 551923 : 982341;
 
-      for (let i = 0; i < length; i++) {
+      for (let i = 0; i < totalLength; i++) {
         seed = (seed * 1664525 + 1013904223) >>> 0;
         const white = (seed / 0xffffffff) * 2 - 1;
         acc = (acc + 0.042 * white) * 0.991;
-        data[i] = acc * 1.9;
+        raw[i] = acc * 1.9;
       }
 
+      // Crossfade extended tail into head and emit trimmed loopLength buffer for seamless looping.
+      const data = buffer.getChannelData(ch);
       for (let i = 0; i < xf; i++) {
         const theta = (Math.PI * 0.5 * i) / xf;
-        data[i] = data[i] * Math.sin(theta) + data[length - xf + i] * Math.cos(theta);
+        data[i] = raw[i] * Math.sin(theta) + raw[loopLength + i] * Math.cos(theta);
       }
+      data.set(raw.subarray(xf, loopLength), xf);
     }
 
     this.webBrownNoiseBuffer = buffer;
@@ -906,6 +928,11 @@ class SolsticeSoundEngine {
       return;
     }
 
+    if (!this.isUnlocked) {
+      this.isUnlocked = true;
+      this.emit();
+    }
+
     if (this.webAmbient && this.webAmbient.period === period) {
       this.applyAmbientVolume();
       return;
@@ -1102,8 +1129,7 @@ class SolsticeSoundEngine {
         stopped = true;
         try {
           const t = ctx.currentTime;
-          masterGain.gain.cancelScheduledValues(t);
-          masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), t);
+          anchorGainForRamp(masterGain.gain, t);
           masterGain.gain.linearRampToValueAtTime(0.0001, t + fadeSeconds);
           setTimeout(() => {
             stoppables.forEach((node) => {
@@ -1143,7 +1169,7 @@ class SolsticeSoundEngine {
         const t = this.audioCtx.currentTime;
         const target = Math.max(0.0001, this.effectiveWebAmbientGain());
         try {
-          this.webAmbient.masterGain.gain.cancelScheduledValues(t);
+          anchorGainForRamp(this.webAmbient.masterGain.gain, t);
           this.webAmbient.masterGain.gain.setTargetAtTime(target, t, 0.18);
         } catch {
           // Ignore gain automation errors
@@ -1181,6 +1207,36 @@ class SolsticeSoundEngine {
     }
   }
 
+  private async getOrCreateNativeSfx(
+    Audio: ExpoAVAudioModule,
+    name: SfxName,
+    asset: NativeAssetModule,
+  ): Promise<ExpoAVSoundLike | null> {
+    const cached = this.nativeSfxCache.get(name);
+    if (cached) return cached;
+
+    const pending = this.nativeSfxPending.get(name);
+    if (pending) return pending;
+
+    if (!Audio.Sound) return null;
+
+    const creationPromise = Audio.Sound.createAsync(asset, {
+      shouldPlay: false,
+      volume: this.sfxVolume,
+    })
+      .then(({ sound }) => {
+        this.nativeSfxCache.set(name, sound);
+        return sound;
+      })
+      .catch(() => null)
+      .finally(() => {
+        this.nativeSfxPending.delete(name);
+      });
+
+    this.nativeSfxPending.set(name, creationPromise);
+    return creationPromise;
+  }
+
   private async playNativeSfx(name: SfxName): Promise<void> {
     const Audio = getExpoAudio();
     const asset = getNativeSfxAsset(name);
@@ -1188,15 +1244,8 @@ class SolsticeSoundEngine {
 
     try {
       await this.ensureNativeAudioMode();
-      let sound = this.nativeSfxCache.get(name);
-      if (!sound) {
-        const created = await Audio.Sound.createAsync(asset, {
-          shouldPlay: false,
-          volume: this.sfxVolume,
-        });
-        sound = created.sound;
-        this.nativeSfxCache.set(name, sound);
-      }
+      const sound = await this.getOrCreateNativeSfx(Audio, name, asset);
+      if (!sound) return;
       await sound.setVolumeAsync(this.sfxVolume);
       await sound.replayAsync();
     } catch {
@@ -1220,9 +1269,10 @@ class SolsticeSoundEngine {
       }
 
       if (this.nativeAmbientSound) {
-        await this.fadeOutAndUnloadNativeAmbient(this.nativeAmbientSound);
+        const prev = this.nativeAmbientSound;
         this.nativeAmbientSound = null;
         this.nativeAmbientPeriod = null;
+        await this.fadeOutAndUnloadNativeAmbient(prev);
       }
 
       if (fadeToken !== this.nativeFadeToken || !this.ambientActive || this.masterMuted) {
@@ -1243,13 +1293,13 @@ class SolsticeSoundEngine {
       this.nativeAmbientSound = sound;
       this.nativeAmbientPeriod = period;
 
-      // Gentle 8-step fade-in over ~800ms
-      const targetVol = this.effectiveAmbientGain();
+      // Gentle 8-step fade-in over ~800ms, reading live ambientVolume on each step
       for (let step = 1; step <= 8; step++) {
         if (fadeToken !== this.nativeFadeToken) break;
         await new Promise((r) => setTimeout(r, 100));
         if (fadeToken !== this.nativeFadeToken) break;
-        await sound.setVolumeAsync((targetVol * step) / 8).catch(() => undefined);
+        const liveTargetVol = this.effectiveAmbientGain();
+        await sound.setVolumeAsync((liveTargetVol * step) / 8).catch(() => undefined);
       }
     } catch {
       // Fail gracefully without throwing
@@ -1298,7 +1348,8 @@ class SolsticeSoundEngine {
 
 export const soundEngine = new SolsticeSoundEngine();
 
-export const playSfx = (name: SfxName): Promise<void> => soundEngine.playSfx(name);
+export const playSfx = (name: SfxName, options?: PlaySfxOptions): Promise<void> =>
+  soundEngine.playSfx(name, options);
 
 export const setAmbientPeriod = (period: AmbientPeriod): Promise<void> =>
   soundEngine.setAmbientPeriod(period);
@@ -1316,7 +1367,7 @@ export const isAmbientPlaying = (): boolean => soundEngine.isAmbientPlaying();
  * Reactive React hook subscribing to Solstice sound engine state.
  */
 export function useSoundEngine(): SoundEngineState & {
-  playSfx: (name: SfxName) => Promise<void>;
+  playSfx: (name: SfxName, options?: PlaySfxOptions) => Promise<void>;
   setAmbient: (period: AmbientPeriod, active: boolean) => Promise<void>;
   setAmbientPeriod: (period: AmbientPeriod) => Promise<void>;
   toggleAmbient: (period?: AmbientPeriod) => Promise<boolean>;
@@ -1336,7 +1387,7 @@ export function useSoundEngine(): SoundEngineState & {
 
   return {
     ...state,
-    playSfx: (name) => soundEngine.playSfx(name),
+    playSfx: (name, options) => soundEngine.playSfx(name, options),
     setAmbient: (period, active) => soundEngine.setAmbient(period, active),
     setAmbientPeriod: (period) => soundEngine.setAmbientPeriod(period),
     toggleAmbient: (period) => soundEngine.toggleAmbient(period),

@@ -9,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import {
   soundEngine,
@@ -129,6 +130,7 @@ export function SoundscapeSheet({
   visible,
   onClose,
 }: SoundscapeSheetProps): React.ReactElement {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -208,10 +210,12 @@ export function SoundscapeSheet({
   };
 
   const handlePreviewSfx = (name: SfxName): void => {
-    if (!audio.sfxEnabled) {
-      soundEngine.setSfxEnabled(true);
-    }
-    void soundEngine.playSfx(name);
+    void soundEngine.playSfx(name, { forcePreview: true });
+  };
+
+  const handleCloseWithTap = (): void => {
+    void soundEngine.playSfx('tap_wood');
+    onClose();
   };
 
   const activeVolumePreset = VOLUME_PRESETS.reduce((closest, candidate) =>
@@ -231,7 +235,15 @@ export function SoundscapeSheet({
       <View
         style={[
           styles.overlay,
-          { justifyContent: isWideViewport ? 'center' : 'flex-end' },
+          {
+            justifyContent: isWideViewport ? 'center' : 'flex-end',
+            paddingTop: isWideViewport
+              ? spacing.xxl
+              : Math.max(insets.top + 12, spacing.xl),
+            paddingBottom: isWideViewport
+              ? spacing.xxl
+              : Math.max(insets.bottom + 8, spacing.md),
+          },
         ]}
       >
         <Pressable
@@ -246,7 +258,10 @@ export function SoundscapeSheet({
             {
               backgroundColor: theme.colors.bgCanvas,
               borderColor: theme.colors.borderSubtle,
-              maxHeight: Math.min(height * 0.88, 700),
+              maxHeight: Math.min(
+                height - Math.max(insets.top + insets.bottom + 24, 48),
+                740
+              ),
               opacity: sheetOpacity,
               transform: [
                 { translateY: sheetTranslateY },
@@ -292,7 +307,7 @@ export function SoundscapeSheet({
               </Text>
             </View>
             <Pressable
-              onPress={onClose}
+              onPress={handleCloseWithTap}
               hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="Close soundscape settings"
@@ -417,7 +432,7 @@ export function SoundscapeSheet({
             {audio.ambientActive ? (
               <GlassCard
                 variant="subtle"
-                padding={spacing.lg}
+                padding={spacing.md}
                 radius={radii.md}
                 elevated={false}
                 style={styles.volumeCard}
@@ -485,7 +500,7 @@ export function SoundscapeSheet({
 
             <GlassCard
               variant="solid"
-              padding={spacing.lg}
+              padding={spacing.md}
               radius={radii.md}
               elevated={false}
               style={styles.chimesCard}
@@ -564,12 +579,15 @@ export function SoundscapeSheet({
               {
                 borderTopColor: theme.colors.borderSubtle,
                 backgroundColor: theme.colors.bgCanvas,
+                paddingBottom: isWideViewport
+                  ? spacing.xl
+                  : Math.max(insets.bottom + 10, spacing.lg),
               },
             ]}
           >
             <CalmButton
               label="Done"
-              onPress={onClose}
+              onPress={handleCloseWithTap}
               variant="primary"
               size="md"
               fullWidth
@@ -634,19 +652,20 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xxl,
+    paddingBottom: 36,
   },
   sectionLabel: {
     letterSpacing: 1.1,
     marginBottom: spacing.sm,
   },
   optionList: {
-    gap: spacing.sm,
+    gap: 8,
   },
   optionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.md,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
     borderRadius: radii.md,
     borderWidth: 1,
     gap: spacing.md,

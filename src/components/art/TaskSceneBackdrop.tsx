@@ -82,6 +82,11 @@ function WebLoopingVideo({
   onFailed: () => void;
 }): React.ReactElement {
   const videoRef = useRef<HtmlVideoHandle | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    setReady(false);
+  }, [src]);
 
   const ensurePlayback = (): void => {
     const el = videoRef.current;
@@ -125,7 +130,13 @@ function WebLoopingVideo({
     preload: 'auto',
     'aria-hidden': true,
     onCanPlay: ensurePlayback,
-    onLoadedData: ensurePlayback,
+    onLoadedData: () => {
+      setReady(true);
+      ensurePlayback();
+    },
+    onPlaying: () => {
+      setReady(true);
+    },
     onError: onFailed,
     style: {
       position: 'absolute',
@@ -137,6 +148,8 @@ function WebLoopingVideo({
       height: '100%',
       objectFit: 'cover',
       pointerEvents: 'none',
+      opacity: ready ? 1 : 0,
+      transition: 'opacity 280ms ease-out',
     },
   });
 }
@@ -156,6 +169,13 @@ export function TaskSceneBackdrop({
   const [videoFailedKey, setVideoFailedKey] = useState<HabitIconKey | null>(null);
   const currentKeyRef = useRef<HabitIconKey>(sceneKey);
   const fadeOpacity = useRef(new Animated.Value(1)).current;
+
+  // Clear transient playback failure whenever the backdrop reactivates or changes scene
+  useEffect(() => {
+    if (active) {
+      setVideoFailedKey(null);
+    }
+  }, [active, sceneKey]);
 
   useEffect(() => {
     if (currentKeyRef.current === sceneKey) {
@@ -250,6 +270,7 @@ export function TaskSceneBackdrop({
               key={sceneKey}
               source={currentMedia.videoSource}
               posterSource={currentMedia.posterSource}
+              posterStyle={styles.nativePoster}
               usePoster
               isLooping
               isMuted
@@ -277,5 +298,10 @@ export function TaskSceneBackdrop({
 const styles = StyleSheet.create({
   container: {
     overflow: 'hidden',
+  },
+  nativePoster: {
+    resizeMode: 'cover',
+    width: '100%',
+    height: '100%',
   },
 });

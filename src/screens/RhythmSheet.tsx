@@ -11,6 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { soundEngine } from '../audio';
 import { MOOD_OPTIONS, getLocalDateKey } from '../data/defaultRoutines';
@@ -78,6 +79,7 @@ export function RhythmSheet({
   visible,
   onClose,
 }: RhythmSheetProps): React.ReactElement {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -86,6 +88,7 @@ export function RhythmSheet({
     activePeriod,
     routines,
     checkins,
+    todayDateKey,
     todayCheckin,
     setActivePeriod,
     user,
@@ -93,6 +96,7 @@ export function RhythmSheet({
     syncStatus,
     authNotice,
     triggerSignInAndSync,
+    retrySync,
     signOut,
   } = useRoutines();
 
@@ -174,7 +178,7 @@ export function RhythmSheet({
       });
     }
     return list;
-  }, [checkins]);
+  }, [checkins, todayDateKey, visible]);
 
   const rhythmDaysCount = useMemo(
     () =>
@@ -203,6 +207,11 @@ export function RhythmSheet({
     onClose();
   };
 
+  const handleCloseWithTap = (): void => {
+    void soundEngine.playSfx('tap_wood');
+    onClose();
+  };
+
   return (
     <Modal
       visible={visible}
@@ -213,7 +222,15 @@ export function RhythmSheet({
       <View
         style={[
           styles.overlay,
-          { justifyContent: isWideViewport ? 'center' : 'flex-end' },
+          {
+            justifyContent: isWideViewport ? 'center' : 'flex-end',
+            paddingTop: isWideViewport
+              ? spacing.xxl
+              : Math.max(insets.top + 12, spacing.xl),
+            paddingBottom: isWideViewport
+              ? spacing.xxl
+              : Math.max(insets.bottom + 8, spacing.md),
+          },
         ]}
       >
         <Pressable
@@ -228,7 +245,10 @@ export function RhythmSheet({
             {
               backgroundColor: theme.colors.bgCanvas,
               borderColor: theme.colors.borderSubtle,
-              maxHeight: Math.min(height * 0.88, 720),
+              maxHeight: Math.min(
+                height - Math.max(insets.top + insets.bottom + 24, 48),
+                740
+              ),
               opacity: sheetOpacity,
               transform: [
                 { translateY: sheetTranslateY },
@@ -278,7 +298,7 @@ export function RhythmSheet({
               </Text>
             </View>
             <Pressable
-              onPress={onClose}
+              onPress={handleCloseWithTap}
               hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="Close rhythm sheet"
@@ -580,10 +600,18 @@ export function RhythmSheet({
                       <Text
                         style={[
                           typography.bodyRegular,
-                          { color: theme.colors.textPrimary, flex: 1 },
+                          {
+                            color:
+                              syncStatus === 'error'
+                                ? theme.colors.dangerText
+                                : theme.colors.textPrimary,
+                            flex: 1,
+                          },
                         ]}
                       >
-                        {syncStatus === 'syncing'
+                        {syncStatus === 'error'
+                          ? 'Sync issue'
+                          : syncStatus === 'syncing'
                           ? `Syncing ${userDisplayLabel}...`
                           : `Synced as ${userDisplayLabel}`}
                       </Text>
@@ -593,9 +621,15 @@ export function RhythmSheet({
                         label={
                           syncStatus === 'syncing'
                             ? 'Syncing...'
+                            : syncStatus === 'error'
+                            ? 'Retry Sync'
                             : 'Save & Sync Now'
                         }
-                        onPress={() => void triggerSignInAndSync()}
+                        onPress={() =>
+                          void (syncStatus === 'error'
+                            ? retrySync()
+                            : triggerSignInAndSync())
+                        }
                         variant="secondary"
                         size="sm"
                         disabled={syncStatus === 'syncing'}
@@ -651,6 +685,7 @@ export function RhythmSheet({
                     {authNotice.openUrl ? (
                       <Pressable
                         onPress={() => openExternalUrl(authNotice.openUrl!)}
+                        accessibilityRole="button"
                         style={styles.openBrowserBtn}
                       >
                         <Text
@@ -675,12 +710,15 @@ export function RhythmSheet({
               {
                 borderTopColor: theme.colors.borderSubtle,
                 backgroundColor: theme.colors.bgCanvas,
+                paddingBottom: isWideViewport
+                  ? spacing.xl
+                  : Math.max(insets.bottom + 10, spacing.lg),
               },
             ]}
           >
             <CalmButton
               label="Close"
-              onPress={onClose}
+              onPress={handleCloseWithTap}
               variant="secondary"
               size="md"
               fullWidth
@@ -745,13 +783,13 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xxl,
+    paddingBottom: 36,
   },
   cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   sectionLabel: {
     letterSpacing: 1.0,
@@ -762,17 +800,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   lanternWhisper: {
-    marginTop: spacing.sm,
+    marginTop: 6,
     textAlign: 'center',
     fontSize: 12,
   },
   lanternItem: {
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   lanternOrbWrap: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -783,7 +821,7 @@ const styles = StyleSheet.create({
   ringCard: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: spacing.sm,
     borderRadius: radii.md,
     borderWidth: 1,

@@ -21,7 +21,6 @@ import {
 } from '../../theme/motion';
 import {
   radii,
-  spacing,
   TIME_PERIODS,
   typography,
   type TimePeriod,
@@ -221,6 +220,7 @@ export function TimePeriodTabs({
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
+            aria-selected={isActive}
             accessibilityLabel={`${PERIOD_LABELS[period]} routine${isDone ? ', completed' : ''}`}
             hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
             style={styles.tab}
@@ -235,6 +235,7 @@ export function TimePeriodTabs({
               numberOfLines={1}
               style={[
                 typography.labelMedium,
+                styles.tabLabel,
                 {
                   color: isActive
                     ? theme.colors.textPrimary
@@ -283,10 +284,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.sm,
+    gap: 4,
+    paddingHorizontal: 6,
     borderRadius: radii.pill,
     zIndex: 1,
+  },
+  tabLabel: {
+    fontSize: 12.5,
+    letterSpacing: 0.1,
   },
   completionDot: {
     width: 6,

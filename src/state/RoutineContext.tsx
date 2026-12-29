@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { User } from 'firebase/auth';
 import { soundEngine } from '../audio';
@@ -59,19 +59,29 @@ export type RoutineMetaPatch = Partial<
 
 export type HabitPatch = Partial<Omit<HabitItem, 'id'>>;
 
+export interface ToggleHabitOptions {
+  silent?: boolean;
+}
+
 export interface RemovedHabitResult {
   habit: HabitItem;
   index: number;
+  wasCompleted: boolean;
 }
 
 export interface RoutineContextValue {
   activePeriod: RoutinePeriod;
+  currentRealPeriod: RoutinePeriod;
   setActivePeriod: (period: RoutinePeriod) => void;
   routines: Record<RoutinePeriod, RoutineConfig>;
   checkins: Record<string, DailyCheckin>;
   todayDateKey: string;
   todayCheckin: DailyCheckin;
-  toggleHabitComplete: (period: RoutinePeriod, habitId: string) => void;
+  toggleHabitComplete: (
+    period: RoutinePeriod,
+    habitId: string,
+    options?: ToggleHabitOptions
+  ) => void;
   completePeriodRitual: (
     period: RoutinePeriod,
     mood?: MoodKey | '',
@@ -92,7 +102,8 @@ export interface RoutineContextValue {
   restoreHabit: (
     period: RoutinePeriod,
     habit: HabitItem,
-    index: number
+    index: number,
+    wasCompleted?: boolean
   ) => void;
   reorderHabit: (
     period: RoutinePeriod,
@@ -106,6 +117,7 @@ export interface RoutineContextValue {
   authNotice: AuthNotice | null;
   dismissAuthNotice: () => void;
   triggerSignInAndSync: () => Promise<void>;
+  retrySync: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -161,17 +173,22 @@ export function RoutineProvider({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const todayDateKey = useMemo(() => getLocalDateKey(), []);
-
+  const [todayDateKey, setTodayDateKey] = useState<string>(() =>
+    getLocalDateKey()
+  );
+  const [currentRealPeriod, setCurrentRealPeriod] = useState<RoutinePeriod>(
+    () => getDefaultPeriodForTime()
+  );
   const [activePeriod, setActivePeriodState] = useState<RoutinePeriod>(() =>
     getDefaultPeriodForTime()
   );
   const [routines, setRoutines] = useState<Record<RoutinePeriod, RoutineConfig>>(
     () => createDefaultRoutines()
   );
-  const [checkins, setCheckins] = useState<Record<string, DailyCheckin>>(() => ({
-    [todayDateKey]: createEmptyCheckin(todayDateKey),
-  }));
+  const [checkins, setCheckins] = useState<Record<string, DailyCheckin>>(() => {
+    const initialKey = getLocalDateKey();
+    return { [initialKey]: createEmptyCheckin(initialKey) };
+  });
 
   const [user, setUser] = useState<User | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
@@ -179,60 +196,151 @@ export function RoutineProvider({
 
   const cloudAvailable = isCloudSyncAvailable();
 
-  // Keep refs to latest state so async cloud sync callbacks never capture stale snapshots.
+  // Keep refs to latest state so async cloud sync & clock callbacks never capture stale snapshots.
+  const todayDateKeyRef = useRef(todayDateKey);
+  todayDateKeyRef.current = todayDateKey;
+  const activePeriodRef = useRef(activePeriod);
+  activePeriodRef.current = activePeriod;
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
   const checkinsRef = useRef(checkins);
   checkinsRef.current = checkins;
   const userRef = useRef<User | null>(user);
   userRef.current = user;
-  const hasLocalEditsRef = useRef(false);
-  const skipNextAutoHydrateRef = useRef(false);
+
+  // Granular local-edit tracking so returning users never overwrite untouched cloud routines.
+  const editedRoutinePeriodsRef = useRef<Set<RoutinePeriod>>(new Set());
+  const hasLocalCheckinEditsRef = useRef<boolean>(false);
+
+  // Monotonic hydration token prevents stale async auth loads from overwriting newer sessions.
+  const hydrationTokenRef = useRef<number>(0);
+  const skipNextAutoHydrateRef = useRef<boolean>(false);
+
+  // Concurrent write tracking ensures a fast succeeding write never masks a failing sibling write.
+  const pendingWritesRef = useRef<number>(0);
+  const writeFailedRef = useRef<boolean>(false);
 
   const todayCheckin = useMemo<DailyCheckin>(
     () => checkins[todayDateKey] ?? createEmptyCheckin(todayDateKey),
     [checkins, todayDateKey]
   );
 
+  // Midnight rollover & real-time circadian period tracker.
+  const refreshClock = useCallback(() => {
+    const nextDateKey = getLocalDateKey();
+    const nextRealPeriod = getDefaultPeriodForTime();
+
+    setCurrentRealPeriod((prev) =>
+      prev === nextRealPeriod ? prev : nextRealPeriod
+    );
+
+    if (nextDateKey !== todayDateKeyRef.current) {
+      todayDateKeyRef.current = nextDateKey;
+      setTodayDateKey(nextDateKey);
+      setCheckins((prev) => {
+        if (prev[nextDateKey]) return prev;
+        const next = {
+          ...prev,
+          [nextDateKey]: createEmptyCheckin(nextDateKey),
+        };
+        checkinsRef.current = next;
+        return next;
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const intervalId = setInterval(refreshClock, 60_000);
+
+    const appStateSub = AppState.addEventListener(
+      'change',
+      (nextState: AppStateStatus) => {
+        if (nextState === 'active') {
+          refreshClock();
+        }
+      }
+    );
+
+    const handleVisibilityChange = (): void => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        refreshClock();
+      }
+    };
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(intervalId);
+      appStateSub.remove();
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        document.removeEventListener(
+          'visibilitychange',
+          handleVisibilityChange
+        );
+      }
+    };
+  }, [refreshClock]);
+
+  const runTrackedWrite = useCallback(
+    async (
+      ownerUid: string,
+      writeOperation: () => Promise<void>
+    ): Promise<boolean> => {
+      pendingWritesRef.current += 1;
+      setSyncStatus('syncing');
+
+      try {
+        await writeOperation();
+        return true;
+      } catch {
+        if (userRef.current?.uid === ownerUid) {
+          writeFailedRef.current = true;
+        }
+        return false;
+      } finally {
+        pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+        if (userRef.current?.uid === ownerUid && pendingWritesRef.current === 0) {
+          setSyncStatus(writeFailedRef.current ? 'error' : 'synced');
+        }
+      }
+    },
+    []
+  );
+
   const persistRoutineIfSignedIn = useCallback(
     (nextRoutine: RoutineConfig) => {
       const currentUser = userRef.current;
       if (!currentUser) return;
-      setSyncStatus('syncing');
-      void saveUserRoutine(currentUser.uid, nextRoutine)
-        .then(() => {
-          setSyncStatus('synced');
-        })
-        .catch(() => {
-          setSyncStatus('error');
-        });
+      void runTrackedWrite(currentUser.uid, () =>
+        saveUserRoutine(currentUser.uid, nextRoutine)
+      );
     },
-    []
+    [runTrackedWrite]
   );
 
   const persistCheckinIfSignedIn = useCallback(
     (nextCheckin: DailyCheckin) => {
       const currentUser = userRef.current;
       if (!currentUser) return;
-      setSyncStatus('syncing');
-      void saveUserCheckin(currentUser.uid, nextCheckin)
-        .then(() => {
-          setSyncStatus('synced');
-        })
-        .catch(() => {
-          setSyncStatus('error');
-        });
+      void runTrackedWrite(currentUser.uid, () =>
+        saveUserCheckin(currentUser.uid, nextCheckin)
+      );
     },
-    []
+    [runTrackedWrite]
   );
 
-  // Hydrate cloud routines and check-ins whenever Firebase Auth restores or changes a signed-in user.
+  // Hydrate cloud routines and check-ins whenever auth restores or changes a signed-in user.
   useEffect(() => {
     const unsubscribe = subscribeAuthState((nextUser) => {
+      const token = ++hydrationTokenRef.current;
       setUser(nextUser);
       userRef.current = nextUser;
 
       if (!nextUser) {
+        pendingWritesRef.current = 0;
+        writeFailedRef.current = false;
         setSyncStatus('idle');
         return;
       }
@@ -242,7 +350,6 @@ export function RoutineProvider({
         return;
       }
 
-      let cancelled = false;
       setSyncStatus('syncing');
 
       void Promise.all([
@@ -250,49 +357,94 @@ export function RoutineProvider({
         loadUserCheckins(nextUser.uid),
       ])
         .then(([remoteRoutines, remoteCheckins]) => {
-          if (cancelled) return;
+          if (token !== hydrationTokenRef.current) return;
 
-          setRoutines((prev) => {
-            const merged: Record<RoutinePeriod, RoutineConfig> = { ...prev };
-            for (const period of ROUTINE_PERIODS) {
-              const remote = remoteRoutines[period];
-              if (remote) {
-                merged[period] = remote;
-              }
+          const currentDateKey = todayDateKeyRef.current;
+
+          // Merge routines per period: preserve any period edited locally before auth settled.
+          const mergedRoutines: Record<RoutinePeriod, RoutineConfig> = {
+            morning: editedRoutinePeriodsRef.current.has('morning')
+              ? routinesRef.current.morning
+              : remoteRoutines.morning ?? routinesRef.current.morning,
+            afternoon: editedRoutinePeriodsRef.current.has('afternoon')
+              ? routinesRef.current.afternoon
+              : remoteRoutines.afternoon ?? routinesRef.current.afternoon,
+            evening: editedRoutinePeriodsRef.current.has('evening')
+              ? routinesRef.current.evening
+              : remoteRoutines.evening ?? routinesRef.current.evening,
+          };
+          routinesRef.current = mergedRoutines;
+          setRoutines(mergedRoutines);
+
+          // Merge today's check-in so local check-offs made before auth settled are never lost.
+          const localToday =
+            checkinsRef.current[currentDateKey] ??
+            createEmptyCheckin(currentDateKey);
+          const remoteToday = remoteCheckins[currentDateKey];
+
+          const mergedTodayIds = Array.from(
+            new Set([
+              ...(remoteToday?.completedHabitIds ?? []),
+              ...localToday.completedHabitIds,
+            ])
+          );
+
+          const mergedToday: DailyCheckin = {
+            dateKey: currentDateKey,
+            completedHabitIds: mergedTodayIds,
+            completedPeriods: computeCompletedPeriods(
+              mergedTodayIds,
+              mergedRoutines
+            ),
+            mood: hasLocalCheckinEditsRef.current
+              ? localToday.mood || remoteToday?.mood || ''
+              : remoteToday?.mood || localToday.mood || '',
+            reflection: hasLocalCheckinEditsRef.current
+              ? localToday.reflection || remoteToday?.reflection || ''
+              : remoteToday?.reflection || localToday.reflection || '',
+            updatedAt:
+              hasLocalCheckinEditsRef.current || !remoteToday
+                ? new Date().toISOString()
+                : remoteToday.updatedAt,
+          };
+
+          const mergedCheckins: Record<string, DailyCheckin> = {
+            ...remoteCheckins,
+            ...checkinsRef.current,
+            [currentDateKey]: mergedToday,
+          };
+          checkinsRef.current = mergedCheckins;
+          setCheckins(mergedCheckins);
+
+          // Push back any pre-auth local edits so cloud stays consistent.
+          const dirtyPeriods = Array.from(editedRoutinePeriodsRef.current);
+          const shouldPushCheckin = hasLocalCheckinEditsRef.current;
+
+          if (dirtyPeriods.length > 0 || shouldPushCheckin) {
+            for (const period of dirtyPeriods) {
+              persistRoutineIfSignedIn(mergedRoutines[period]);
             }
-            routinesRef.current = merged;
-            return merged;
-          });
-
-          setCheckins((prev) => {
-            const merged: Record<string, DailyCheckin> = {
-              ...prev,
-              ...remoteCheckins,
-            };
-            if (!merged[todayDateKey]) {
-              merged[todayDateKey] = createEmptyCheckin(todayDateKey);
+            if (shouldPushCheckin) {
+              persistCheckinIfSignedIn(mergedToday);
             }
-            checkinsRef.current = merged;
-            return merged;
-          });
-
-          setSyncStatus('synced');
+          } else if (pendingWritesRef.current === 0) {
+            setSyncStatus(writeFailedRef.current ? 'error' : 'synced');
+          }
         })
         .catch(() => {
-          if (!cancelled) {
-            setSyncStatus('error');
-          }
+          if (token !== hydrationTokenRef.current) return;
+          setSyncStatus('error');
         });
-
-      return () => {
-        cancelled = true;
-      };
     });
 
-    return unsubscribe;
-  }, [todayDateKey]);
+    return () => {
+      hydrationTokenRef.current += 1;
+      unsubscribe();
+    };
+  }, [persistCheckinIfSignedIn, persistRoutineIfSignedIn]);
 
   const setActivePeriod = useCallback((period: RoutinePeriod) => {
+    activePeriodRef.current = period;
     setActivePeriodState(period);
     void soundEngine.playSfx('tap_wood');
 
@@ -308,11 +460,16 @@ export function RoutineProvider({
   }, []);
 
   const toggleHabitComplete = useCallback(
-    (period: RoutinePeriod, habitId: string) => {
-      hasLocalEditsRef.current = true;
+    (
+      period: RoutinePeriod,
+      habitId: string,
+      options?: ToggleHabitOptions
+    ) => {
+      hasLocalCheckinEditsRef.current = true;
+      const dateKey = todayDateKeyRef.current;
       const currentRoutines = routinesRef.current;
       const currentToday =
-        checkinsRef.current[todayDateKey] ?? createEmptyCheckin(todayDateKey);
+        checkinsRef.current[dateKey] ?? createEmptyCheckin(dateKey);
 
       const exists = currentToday.completedHabitIds.includes(habitId);
       const nextCompletedHabitIds = exists
@@ -330,17 +487,19 @@ export function RoutineProvider({
         !prevPeriods.includes(period) &&
         nextCompletedPeriods.includes(period);
 
-      if (!exists) {
-        if (justCompletedPeriod) {
-          void soundEngine.playSfx('ritual_complete');
-          triggerHaptic('success');
+      if (!options?.silent) {
+        if (!exists) {
+          if (justCompletedPeriod) {
+            void soundEngine.playSfx('ritual_complete');
+            triggerHaptic('success');
+          } else {
+            void soundEngine.playSfx('habit_complete');
+            triggerHaptic('light');
+          }
         } else {
-          void soundEngine.playSfx('habit_complete');
+          void soundEngine.playSfx('tap_wood');
           triggerHaptic('light');
         }
-      } else {
-        void soundEngine.playSfx('gentle_undo');
-        triggerHaptic('light');
       }
 
       const nextCheckin: DailyCheckin = {
@@ -351,38 +510,32 @@ export function RoutineProvider({
       };
 
       setCheckins((prev) => {
-        const next = { ...prev, [todayDateKey]: nextCheckin };
+        const next = { ...prev, [dateKey]: nextCheckin };
         checkinsRef.current = next;
         return next;
       });
 
       persistCheckinIfSignedIn(nextCheckin);
     },
-    [persistCheckinIfSignedIn, todayDateKey]
+    [persistCheckinIfSignedIn]
   );
 
   const completePeriodRitual = useCallback(
-    (period: RoutinePeriod, mood?: MoodKey | '', reflection?: string) => {
-      hasLocalEditsRef.current = true;
+    (_period: RoutinePeriod, mood?: MoodKey | '', reflection?: string) => {
+      hasLocalCheckinEditsRef.current = true;
+      const dateKey = todayDateKeyRef.current;
       const currentRoutines = routinesRef.current;
       const currentToday =
-        checkinsRef.current[todayDateKey] ?? createEmptyCheckin(todayDateKey);
+        checkinsRef.current[dateKey] ?? createEmptyCheckin(dateKey);
 
-      const periodHabitIds = currentRoutines[period].habits.map((h) => h.id);
-      const mergedHabitIds = Array.from(
-        new Set([...currentToday.completedHabitIds, ...periodHabitIds])
-      );
-
-      const computedPeriods = computeCompletedPeriods(
-        mergedHabitIds,
+      const nextCompletedPeriods = computeCompletedPeriods(
+        currentToday.completedHabitIds,
         currentRoutines
       );
-      const mergedPeriods = Array.from(new Set([...computedPeriods, period]));
 
       const nextCheckin: DailyCheckin = {
         ...currentToday,
-        completedHabitIds: mergedHabitIds,
-        completedPeriods: mergedPeriods,
+        completedPeriods: nextCompletedPeriods,
         mood: mood !== undefined ? mood : currentToday.mood ?? '',
         reflection:
           reflection !== undefined
@@ -391,24 +544,23 @@ export function RoutineProvider({
         updatedAt: new Date().toISOString(),
       };
 
-      triggerHaptic('success');
-
       setCheckins((prev) => {
-        const next = { ...prev, [todayDateKey]: nextCheckin };
+        const next = { ...prev, [dateKey]: nextCheckin };
         checkinsRef.current = next;
         return next;
       });
 
       persistCheckinIfSignedIn(nextCheckin);
     },
-    [persistCheckinIfSignedIn, todayDateKey]
+    [persistCheckinIfSignedIn]
   );
 
   const updateTodayReflection = useCallback(
     (mood?: MoodKey | '', reflection?: string) => {
-      hasLocalEditsRef.current = true;
+      hasLocalCheckinEditsRef.current = true;
+      const dateKey = todayDateKeyRef.current;
       const currentToday =
-        checkinsRef.current[todayDateKey] ?? createEmptyCheckin(todayDateKey);
+        checkinsRef.current[dateKey] ?? createEmptyCheckin(dateKey);
 
       const nextCheckin: DailyCheckin = {
         ...currentToday,
@@ -421,22 +573,26 @@ export function RoutineProvider({
       };
 
       setCheckins((prev) => {
-        const next = { ...prev, [todayDateKey]: nextCheckin };
+        const next = { ...prev, [dateKey]: nextCheckin };
         checkinsRef.current = next;
         return next;
       });
 
       persistCheckinIfSignedIn(nextCheckin);
     },
-    [persistCheckinIfSignedIn, todayDateKey]
+    [persistCheckinIfSignedIn]
   );
 
   const applyRoutineUpdate = useCallback(
     (
       period: RoutinePeriod,
-      updater: (routine: RoutineConfig) => RoutineConfig
+      updater: (routine: RoutineConfig) => RoutineConfig,
+      checkinOptions?: {
+        pruneHabitIds?: string[];
+        addCompletedHabitId?: string;
+      }
     ) => {
-      hasLocalEditsRef.current = true;
+      editedRoutinePeriodsRef.current.add(period);
       const current = routinesRef.current[period];
       const updated: RoutineConfig = {
         ...updater(current),
@@ -452,24 +608,50 @@ export function RoutineProvider({
       routinesRef.current = nextRoutines;
       setRoutines(nextRoutines);
 
-      // Keep today's completedPeriods consistent if habits changed.
+      // Reconcile today's check-in (prune orphaned IDs, optionally restore completion, recompute periods).
+      const dateKey = todayDateKeyRef.current;
       const currentToday =
-        checkinsRef.current[todayDateKey] ?? createEmptyCheckin(todayDateKey);
+        checkinsRef.current[dateKey] ?? createEmptyCheckin(dateKey);
+
+      let nextCompletedIds = currentToday.completedHabitIds;
+      if (checkinOptions?.pruneHabitIds && checkinOptions.pruneHabitIds.length > 0) {
+        const pruneSet = new Set(checkinOptions.pruneHabitIds);
+        nextCompletedIds = nextCompletedIds.filter((id) => !pruneSet.has(id));
+      }
+      if (
+        checkinOptions?.addCompletedHabitId &&
+        !nextCompletedIds.includes(checkinOptions.addCompletedHabitId)
+      ) {
+        nextCompletedIds = [
+          ...nextCompletedIds,
+          checkinOptions.addCompletedHabitId,
+        ];
+      }
+
       const nextCompletedPeriods = computeCompletedPeriods(
-        currentToday.completedHabitIds,
+        nextCompletedIds,
         nextRoutines
       );
-      if (
+
+      const idsChanged =
+        nextCompletedIds.length !== currentToday.completedHabitIds.length ||
+        nextCompletedIds.some(
+          (id, idx) => id !== currentToday.completedHabitIds[idx]
+        );
+      const periodsChanged =
         nextCompletedPeriods.join(',') !==
-        currentToday.completedPeriods.join(',')
-      ) {
+        currentToday.completedPeriods.join(',');
+
+      if (idsChanged || periodsChanged) {
+        hasLocalCheckinEditsRef.current = true;
         const nextCheckin: DailyCheckin = {
           ...currentToday,
+          completedHabitIds: nextCompletedIds,
           completedPeriods: nextCompletedPeriods,
           updatedAt: new Date().toISOString(),
         };
         setCheckins((prev) => {
-          const next = { ...prev, [todayDateKey]: nextCheckin };
+          const next = { ...prev, [dateKey]: nextCheckin };
           checkinsRef.current = next;
           return next;
         });
@@ -478,7 +660,7 @@ export function RoutineProvider({
 
       persistRoutineIfSignedIn(updated);
     },
-    [persistCheckinIfSignedIn, persistRoutineIfSignedIn, todayDateKey]
+    [persistCheckinIfSignedIn, persistRoutineIfSignedIn]
   );
 
   const updateRoutineMeta = useCallback(
@@ -503,7 +685,7 @@ export function RoutineProvider({
             : routine.ambientSound,
       }));
 
-      if (patch.ambientSound !== undefined && period === activePeriod) {
+      if (patch.ambientSound !== undefined && period === activePeriodRef.current) {
         const nextSound: AmbientSoundKey = patch.ambientSound;
         if (nextSound === 'off') {
           void soundEngine.setAmbient(period, false);
@@ -512,7 +694,7 @@ export function RoutineProvider({
         }
       }
     },
-    [activePeriod, applyRoutineUpdate]
+    [applyRoutineUpdate]
   );
 
   const addHabit = useCallback(
@@ -543,6 +725,7 @@ export function RoutineProvider({
         habits: [...routine.habits, newHabit],
       }));
 
+      void soundEngine.playSfx('tap_wood');
       triggerHaptic('light');
       return newHabit;
     },
@@ -586,31 +769,51 @@ export function RoutineProvider({
       if (index === -1) return null;
 
       const removed = currentHabits[index];
+      const dateKey = todayDateKeyRef.current;
+      const currentToday =
+        checkinsRef.current[dateKey] ?? createEmptyCheckin(dateKey);
+      const wasCompleted = currentToday.completedHabitIds.includes(habitId);
 
-      applyRoutineUpdate(period, (routine) => ({
-        ...routine,
-        habits: routine.habits.filter((item) => item.id !== habitId),
-      }));
+      applyRoutineUpdate(
+        period,
+        (routine) => ({
+          ...routine,
+          habits: routine.habits.filter((item) => item.id !== habitId),
+        }),
+        { pruneHabitIds: [habitId] }
+      );
 
-      return { habit: removed, index };
+      void soundEngine.playSfx('tap_wood');
+      return { habit: removed, index, wasCompleted };
     },
     [applyRoutineUpdate]
   );
 
   const restoreHabit = useCallback(
-    (period: RoutinePeriod, habit: HabitItem, index: number) => {
-      applyRoutineUpdate(period, (routine) => {
-        if (routine.habits.some((h) => h.id === habit.id)) {
-          return routine;
-        }
-        const nextHabits = [...routine.habits];
-        const safeIndex = Math.max(0, Math.min(index, nextHabits.length));
-        nextHabits.splice(safeIndex, 0, habit);
-        return {
-          ...routine,
-          habits: nextHabits.slice(0, 25),
-        };
-      });
+    (
+      period: RoutinePeriod,
+      habit: HabitItem,
+      index: number,
+      wasCompleted: boolean = false
+    ) => {
+      applyRoutineUpdate(
+        period,
+        (routine) => {
+          if (routine.habits.some((h) => h.id === habit.id)) {
+            return routine;
+          }
+          const nextHabits = [...routine.habits];
+          const safeIndex = Math.max(0, Math.min(index, nextHabits.length));
+          nextHabits.splice(safeIndex, 0, habit);
+          return {
+            ...routine,
+            habits: nextHabits.slice(0, 25),
+          };
+        },
+        wasCompleted ? { addCompletedHabitId: habit.id } : undefined
+      );
+
+      void soundEngine.playSfx('tap_wood');
     },
     [applyRoutineUpdate]
   );
@@ -637,9 +840,30 @@ export function RoutineProvider({
 
   const resetRoutineToDefault = useCallback(
     (period: RoutinePeriod) => {
+      const previousHabitIds = routinesRef.current[period].habits.map(
+        (h) => h.id
+      );
       const defaults = createDefaultRoutines()[period];
-      applyRoutineUpdate(period, () => defaults);
-      void soundEngine.playSfx('gentle_undo');
+      const defaultIdSet = new Set(defaults.habits.map((h) => h.id));
+      const orphanedIds = previousHabitIds.filter(
+        (id) => !defaultIdSet.has(id)
+      );
+
+      applyRoutineUpdate(
+        period,
+        () => defaults,
+        orphanedIds.length > 0 ? { pruneHabitIds: orphanedIds } : undefined
+      );
+
+      if (period === activePeriodRef.current && soundEngine.getState().ambientActive) {
+        if (defaults.ambientSound === 'off') {
+          void soundEngine.setAmbient(period, false);
+        } else {
+          void soundEngine.setAmbient(defaults.ambientSound, true);
+        }
+      }
+
+      void soundEngine.playSfx('tap_wood');
     },
     [applyRoutineUpdate]
   );
@@ -648,28 +872,40 @@ export function RoutineProvider({
     setAuthNotice(null);
   }, []);
 
+  const retrySync = useCallback(async () => {
+    const activeUser = userRef.current;
+    if (!activeUser) return;
+
+    setAuthNotice(null);
+    writeFailedRef.current = false;
+    const dateKey = todayDateKeyRef.current;
+    const latestToday =
+      checkinsRef.current[dateKey] ?? createEmptyCheckin(dateKey);
+
+    const ok = await runTrackedWrite(activeUser.uid, async () => {
+      await Promise.all([
+        saveAllUserRoutines(activeUser.uid, routinesRef.current),
+        saveUserCheckin(activeUser.uid, latestToday),
+      ]);
+    });
+
+    if (ok) {
+      editedRoutinePeriodsRef.current.clear();
+      hasLocalCheckinEditsRef.current = false;
+    } else {
+      setAuthNotice({
+        message: 'Could not complete sync right now. Please try again shortly.',
+        tone: 'warning',
+      });
+    }
+  }, [runTrackedWrite]);
+
   const triggerSignInAndSync = useCallback(async () => {
     setAuthNotice(null);
     void soundEngine.playSfx('tap_wood');
 
-    const activeUser = userRef.current;
-    if (activeUser) {
-      setSyncStatus('syncing');
-      try {
-        const latestToday =
-          checkinsRef.current[todayDateKey] ?? createEmptyCheckin(todayDateKey);
-        await Promise.all([
-          saveAllUserRoutines(activeUser.uid, routinesRef.current),
-          saveUserCheckin(activeUser.uid, latestToday),
-        ]);
-        setSyncStatus('synced');
-      } catch {
-        setSyncStatus('error');
-        setAuthNotice({
-          message: 'Could not complete sync right now. Please try again shortly.',
-          tone: 'warning',
-        });
-      }
+    if (userRef.current) {
+      await retrySync();
       return;
     }
 
@@ -678,8 +914,10 @@ export function RoutineProvider({
 
     if (result.status === 'signed_in' && result.user) {
       const signedInUser = result.user;
+      const token = ++hydrationTokenRef.current;
       setUser(signedInUser);
       userRef.current = signedInUser;
+      writeFailedRef.current = false;
       setSyncStatus('syncing');
 
       try {
@@ -688,21 +926,25 @@ export function RoutineProvider({
           loadUserCheckins(signedInUser.uid),
         ]);
 
-        const hasRemoteRoutines = Object.keys(remoteRoutines).length > 0;
-        const localToday =
-          checkinsRef.current[todayDateKey] ?? createEmptyCheckin(todayDateKey);
-        const remoteToday = remoteCheckins[todayDateKey];
+        if (token !== hydrationTokenRef.current) return;
 
-        // If the user hasn't customized locally and has existing saved routines, restore them.
-        const finalRoutines: Record<RoutinePeriod, RoutineConfig> =
-          !hasLocalEditsRef.current && hasRemoteRoutines
-            ? {
-                morning: remoteRoutines.morning ?? routinesRef.current.morning,
-                afternoon:
-                  remoteRoutines.afternoon ?? routinesRef.current.afternoon,
-                evening: remoteRoutines.evening ?? routinesRef.current.evening,
-              }
-            : routinesRef.current;
+        const dateKey = todayDateKeyRef.current;
+        const localToday =
+          checkinsRef.current[dateKey] ?? createEmptyCheckin(dateKey);
+        const remoteToday = remoteCheckins[dateKey];
+
+        // Merge routines per period: keep local only for periods explicitly customized in this session.
+        const finalRoutines: Record<RoutinePeriod, RoutineConfig> = {
+          morning: editedRoutinePeriodsRef.current.has('morning')
+            ? routinesRef.current.morning
+            : remoteRoutines.morning ?? routinesRef.current.morning,
+          afternoon: editedRoutinePeriodsRef.current.has('afternoon')
+            ? routinesRef.current.afternoon
+            : remoteRoutines.afternoon ?? routinesRef.current.afternoon,
+          evening: editedRoutinePeriodsRef.current.has('evening')
+            ? routinesRef.current.evening
+            : remoteRoutines.evening ?? routinesRef.current.evening,
+        };
 
         const mergedTodayIds = Array.from(
           new Set([
@@ -710,20 +952,20 @@ export function RoutineProvider({
             ...localToday.completedHabitIds,
           ])
         );
-        const mergedTodayPeriods = Array.from(
-          new Set([
-            ...computeCompletedPeriods(mergedTodayIds, finalRoutines),
-            ...(remoteToday?.completedPeriods ?? []),
-            ...localToday.completedPeriods,
-          ])
-        );
 
         const finalTodayCheckin: DailyCheckin = {
-          dateKey: todayDateKey,
+          dateKey,
           completedHabitIds: mergedTodayIds,
-          completedPeriods: mergedTodayPeriods,
-          mood: localToday.mood || remoteToday?.mood || '',
-          reflection: localToday.reflection || remoteToday?.reflection || '',
+          completedPeriods: computeCompletedPeriods(
+            mergedTodayIds,
+            finalRoutines
+          ),
+          mood: hasLocalCheckinEditsRef.current
+            ? localToday.mood || remoteToday?.mood || ''
+            : remoteToday?.mood || localToday.mood || '',
+          reflection: hasLocalCheckinEditsRef.current
+            ? localToday.reflection || remoteToday?.reflection || ''
+            : remoteToday?.reflection || localToday.reflection || '',
           updatedAt: new Date().toISOString(),
         };
 
@@ -733,19 +975,32 @@ export function RoutineProvider({
         const mergedCheckins: Record<string, DailyCheckin> = {
           ...remoteCheckins,
           ...checkinsRef.current,
-          [todayDateKey]: finalTodayCheckin,
+          [dateKey]: finalTodayCheckin,
         };
         checkinsRef.current = mergedCheckins;
         setCheckins(mergedCheckins);
 
-        await Promise.all([
-          saveAllUserRoutines(signedInUser.uid, finalRoutines),
-          saveUserCheckin(signedInUser.uid, finalTodayCheckin),
-        ]);
+        const saved = await runTrackedWrite(signedInUser.uid, async () => {
+          await Promise.all([
+            saveAllUserRoutines(signedInUser.uid, finalRoutines),
+            saveUserCheckin(signedInUser.uid, finalTodayCheckin),
+          ]);
+        });
 
-        setSyncStatus('synced');
-        void soundEngine.playSfx('habit_complete');
+        if (saved) {
+          editedRoutinePeriodsRef.current.clear();
+          hasLocalCheckinEditsRef.current = false;
+          void soundEngine.playSfx('habit_complete');
+        } else {
+          setAuthNotice({
+            message:
+              'Signed in, though your routines could not sync yet. Tap Sync again shortly.',
+            tone: 'warning',
+          });
+        }
       } catch {
+        if (token !== hydrationTokenRef.current) return;
+        writeFailedRef.current = true;
         setSyncStatus('error');
         setAuthNotice({
           message:
@@ -774,20 +1029,57 @@ export function RoutineProvider({
         tone: 'info',
       });
     }
-  }, [todayDateKey]);
+  }, [retrySync, runTrackedWrite]);
 
   const signOut = useCallback(async () => {
     void soundEngine.playSfx('tap_wood');
-    await signOutUser();
-    setUser(null);
+    hydrationTokenRef.current += 1;
+    pendingWritesRef.current = 0;
+    writeFailedRef.current = false;
+
+    let signOutError: unknown = null;
+    try {
+      await signOutUser();
+    } catch (err) {
+      signOutError = err;
+    }
+
+    const freshDateKey = getLocalDateKey();
+    const freshRoutines = createDefaultRoutines();
+    const freshCheckins: Record<string, DailyCheckin> = {
+      [freshDateKey]: createEmptyCheckin(freshDateKey),
+    };
+
+    todayDateKeyRef.current = freshDateKey;
+    setTodayDateKey(freshDateKey);
+
+    routinesRef.current = freshRoutines;
+    setRoutines(freshRoutines);
+
+    checkinsRef.current = freshCheckins;
+    setCheckins(freshCheckins);
+
+    editedRoutinePeriodsRef.current.clear();
+    hasLocalCheckinEditsRef.current = false;
+
     userRef.current = null;
+    setUser(null);
     setSyncStatus('idle');
-    setAuthNotice(null);
+    setAuthNotice(
+      signOutError
+        ? {
+            message:
+              'Cleared your local session, though sign-out could not reach the network.',
+            tone: 'warning',
+          }
+        : null
+    );
   }, []);
 
   const value = useMemo<RoutineContextValue>(
     () => ({
       activePeriod,
+      currentRealPeriod,
       setActivePeriod,
       routines,
       checkins,
@@ -809,10 +1101,12 @@ export function RoutineProvider({
       authNotice,
       dismissAuthNotice,
       triggerSignInAndSync,
+      retrySync,
       signOut,
     }),
     [
       activePeriod,
+      currentRealPeriod,
       setActivePeriod,
       routines,
       checkins,
@@ -834,6 +1128,7 @@ export function RoutineProvider({
       authNotice,
       dismissAuthNotice,
       triggerSignInAndSync,
+      retrySync,
       signOut,
     ]
   );

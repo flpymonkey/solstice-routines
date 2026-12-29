@@ -13,6 +13,7 @@ export {
 
 export type {
   AmbientPeriod,
+  PlaySfxOptions,
   SfxName,
   SoundEngineState,
   SoundStateListener,

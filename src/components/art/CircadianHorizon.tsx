@@ -730,7 +730,7 @@ export function CircadianHorizon({
             <Stop
               offset="0%"
               stopColor={theme.colors.skyTop}
-              stopOpacity={period === 'evening' ? 0.35 : 0.24}
+              stopOpacity={period === 'evening' ? 0.38 : 0.4}
             />
             <Stop
               offset="52%"
@@ -739,9 +739,20 @@ export function CircadianHorizon({
                   ? '#1A1F3D'
                   : period === 'afternoon'
                   ? '#F4FAF7'
-                  : '#FFF5EB'
+                  : '#FFF6ED'
               }
-              stopOpacity={period === 'evening' ? 0.32 : 0.46}
+              stopOpacity={period === 'evening' ? 0.36 : 0.58}
+            />
+            <Stop
+              offset="80%"
+              stopColor={
+                period === 'evening'
+                  ? '#1A1F3D'
+                  : period === 'afternoon'
+                  ? '#F4FAF7'
+                  : '#FFF6ED'
+              }
+              stopOpacity={period === 'evening' ? 0.14 : 0.24}
             />
             <Stop offset="100%" stopColor={theme.colors.skyHorizon} stopOpacity={0} />
           </LinearGradient>

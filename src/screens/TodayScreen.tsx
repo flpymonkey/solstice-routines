@@ -26,7 +26,6 @@ import {
   HabitCard,
   RitualProgressRing,
 } from '../components/ui';
-import { getDefaultPeriodForTime } from '../data/defaultRoutines';
 import { useRoutines } from '../state/RoutineContext';
 import { radii, spacing, triggerHaptic, typography, useTheme } from '../theme';
 import { ROUTINE_PERIODS, type RoutinePeriod } from '../types/routine';
@@ -41,10 +40,25 @@ const PERIOD_GREETINGS: Record<RoutinePeriod, string> = {
   evening: 'Let the day soften',
 };
 
-const BEGIN_CTA_LABELS: Record<RoutinePeriod, string> = {
-  morning: 'Begin Ritual',
-  afternoon: 'Begin Reset',
-  evening: 'Begin Unwind',
+const PERIOD_CTA_LABELS: Record<
+  RoutinePeriod,
+  { begin: string; continue: string; replay: string }
+> = {
+  morning: {
+    begin: 'Begin Ritual',
+    continue: 'Continue Ritual',
+    replay: 'Replay Ritual',
+  },
+  afternoon: {
+    begin: 'Begin Reset',
+    continue: 'Continue Reset',
+    replay: 'Replay Reset',
+  },
+  evening: {
+    begin: 'Begin Unwind',
+    continue: 'Continue Unwind',
+    replay: 'Replay Unwind',
+  },
 };
 
 function openExternalUrl(url: string): void {
@@ -97,6 +111,7 @@ export function TodayScreen(): React.ReactElement {
   const audio = useSoundEngine();
   const {
     activePeriod,
+    currentRealPeriod,
     setActivePeriod,
     routines,
     checkins,
@@ -107,6 +122,7 @@ export function TodayScreen(): React.ReactElement {
     syncStatus,
     authNotice,
     triggerSignInAndSync,
+    retrySync,
     signOut,
   } = useRoutines();
 
@@ -117,6 +133,7 @@ export function TodayScreen(): React.ReactElement {
   const [rhythmVisible, setRhythmVisible] = useState<boolean>(false);
 
   const isWideViewport = width >= 600;
+  const isUltraNarrow = width < 350;
   const routine = routines[activePeriod];
   const habits = routine.habits;
 
@@ -155,8 +172,6 @@ export function TodayScreen(): React.ReactElement {
     [todayCheckin.completedPeriods]
   );
 
-  const currentRealPeriod = useMemo(() => getDefaultPeriodForTime(), []);
-
   const [ringBurstKey, setRingBurstKey] = useState<number>(0);
   const prevCompletionRef = useRef<{ period: RoutinePeriod; done: boolean }>({
     period: activePeriod,
@@ -182,9 +197,10 @@ export function TodayScreen(): React.ReactElement {
 
   const primaryCtaLabel = useMemo(() => {
     if (totalCount === 0) return 'Add Steps';
-    if (completedCount === 0) return BEGIN_CTA_LABELS[activePeriod];
-    if (completedCount < totalCount) return 'Continue Ritual';
-    return 'Replay Ritual';
+    const copy = PERIOD_CTA_LABELS[activePeriod];
+    if (completedCount === 0) return copy.begin;
+    if (completedCount < totalCount) return copy.continue;
+    return copy.replay;
   }, [activePeriod, completedCount, totalCount]);
 
   const summaryMicrocopy = useMemo(() => {
@@ -454,23 +470,32 @@ export function TodayScreen(): React.ReactElement {
               </View>
             </View>
 
-            <View style={styles.summaryActions}>
+            <View
+              style={[
+                styles.summaryActions,
+                isUltraNarrow && styles.summaryActionsNarrow,
+              ]}
+            >
               <CalmButton
                 label={primaryCtaLabel}
                 onPress={() => handleLaunchGuided()}
                 variant="primary"
                 size="md"
-                style={styles.beginButton}
+                fullWidth={totalCount === 0 || isUltraNarrow}
+                style={totalCount > 0 && !isUltraNarrow ? styles.beginButton : undefined}
               />
-              <CalmButton
-                label="Customize"
-                onPress={() => {
-                  void soundEngine.playSfx('tap_wood');
-                  setCustomizeVisible(true);
-                }}
-                variant="secondary"
-                size="md"
-              />
+              {totalCount > 0 ? (
+                <CalmButton
+                  label="Customize"
+                  onPress={() => {
+                    void soundEngine.playSfx('tap_wood');
+                    setCustomizeVisible(true);
+                  }}
+                  variant="secondary"
+                  size="md"
+                  fullWidth={isUltraNarrow}
+                />
+              ) : null}
             </View>
           </GlassCard>
 
@@ -567,47 +592,116 @@ export function TodayScreen(): React.ReactElement {
               style={styles.syncStrip}
             >
               {user ? (
-                <View style={styles.signedInRow}>
-                  <View style={styles.syncedIdentity}>
-                    <View
-                      style={[
-                        styles.syncDot,
-                        {
-                          backgroundColor:
-                            syncStatus === 'error'
-                              ? theme.colors.dangerText
-                              : theme.colors.successBloom,
-                        },
-                      ]}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        typography.labelMedium,
-                        { color: theme.colors.textPrimary, flexShrink: 1 },
-                      ]}
-                    >
-                      {syncStatus === 'syncing'
-                        ? `Syncing · ${userDisplayName}`
-                        : `Synced · ${userDisplayName}`}
-                    </Text>
+                <View style={styles.signedOutWrap}>
+                  <View style={styles.signedInRow}>
+                    <View style={styles.syncedIdentity}>
+                      <View
+                        style={[
+                          styles.syncDot,
+                          {
+                            backgroundColor:
+                              syncStatus === 'error'
+                                ? theme.colors.dangerText
+                                : theme.colors.successBloom,
+                          },
+                        ]}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          typography.labelMedium,
+                          {
+                            color:
+                              syncStatus === 'error'
+                                ? theme.colors.dangerText
+                                : theme.colors.textPrimary,
+                            flexShrink: 1,
+                          },
+                        ]}
+                      >
+                        {syncStatus === 'error'
+                          ? 'Sync issue'
+                          : syncStatus === 'syncing'
+                          ? `Syncing · ${userDisplayName}`
+                          : `Synced · ${userDisplayName}`}
+                      </Text>
+                    </View>
+
+                    <View style={styles.signedInActions}>
+                      {syncStatus === 'error' ? (
+                        <Pressable
+                          onPress={() => void retrySync()}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel="Retry cloud sync"
+                          style={({ pressed }) => ({
+                            opacity: pressed ? 0.65 : 1,
+                          })}
+                        >
+                          <Text
+                            style={[
+                              typography.caption,
+                              {
+                                color: theme.colors.accentPrimary,
+                                fontWeight: '600',
+                              },
+                            ]}
+                          >
+                            Retry
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                      <Pressable
+                        onPress={() => void signOut()}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        style={({ pressed }) => ({
+                          opacity: pressed ? 0.65 : 1,
+                        })}
+                      >
+                        <Text
+                          style={[
+                            typography.caption,
+                            {
+                              color: theme.colors.textSecondary,
+                              fontWeight: '600',
+                            },
+                          ]}
+                        >
+                          Sign out
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
 
-                  <Pressable
-                    onPress={() => void signOut()}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
-                  >
-                    <Text
-                      style={[
-                        typography.caption,
-                        { color: theme.colors.textSecondary, fontWeight: '600' },
-                      ]}
-                    >
-                      Sign out
-                    </Text>
-                  </Pressable>
+                  {authNotice ? (
+                    <View style={styles.noticeRow}>
+                      <Text
+                        style={[
+                          typography.caption,
+                          { color: theme.colors.textSecondary },
+                        ]}
+                      >
+                        {authNotice.message}
+                      </Text>
+                      {authNotice.openUrl ? (
+                        <Pressable
+                          onPress={() => openExternalUrl(authNotice.openUrl!)}
+                          accessibilityRole="button"
+                          style={styles.openLinkBtn}
+                        >
+                          <Text
+                            style={[
+                              typography.labelMedium,
+                              { color: theme.colors.accentPrimary },
+                            ]}
+                          >
+                            Open in Browser to Sign In →
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
               ) : (
                 <View style={styles.signedOutWrap}>
@@ -645,6 +739,7 @@ export function TodayScreen(): React.ReactElement {
                       {authNotice.openUrl ? (
                         <Pressable
                           onPress={() => openExternalUrl(authNotice.openUrl!)}
+                          accessibilityRole="button"
                           style={styles.openLinkBtn}
                         >
                           <Text
@@ -690,6 +785,7 @@ export function TodayScreen(): React.ReactElement {
                     hitSlop={6}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: isActive }}
+                    aria-selected={isActive}
                     accessibilityLabel={`${PERIOD_LABELS[period]} routine${
                       isNow ? ', current time of day' : ''
                     }${isDone ? ', complete' : ''}`}
@@ -929,7 +1025,12 @@ const styles = StyleSheet.create({
   summaryActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  summaryActionsNarrow: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
   beginButton: {
     flex: 1,
@@ -957,6 +1058,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  signedInActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.md,
   },
   syncedIdentity: {
