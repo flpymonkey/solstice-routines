@@ -27,6 +27,7 @@ import {
   RitualProgressRing,
 } from '../components/ui';
 import { useBrand } from '../brand';
+import { useMorningShield } from '../shield';
 import { useRoutines } from '../state/RoutineContext';
 import {
   fontFamily,
@@ -40,6 +41,7 @@ import { ROUTINE_PERIODS, type RoutinePeriod } from '../types/routine';
 import { CustomizeRoutineModal } from './CustomizeRoutineModal';
 import { GuidedRitualScreen } from './GuidedRitualScreen';
 import { RhythmSheet } from './RhythmSheet';
+import { SettingsSheet } from './SettingsSheet';
 import { SoundscapeSheet } from './SoundscapeSheet';
 
 function openExternalUrl(url: string): void {
@@ -85,12 +87,33 @@ function LanternStarGlyph({ color }: { color: string }): React.ReactElement {
   );
 }
 
+function SettingsGearGlyph({ color }: { color: string }): React.ReactElement {
+  return (
+    <Svg width={15} height={15} viewBox="0 0 20 20" fill="none">
+      <Circle
+        cx={10}
+        cy={10}
+        r={2.8}
+        stroke={color}
+        strokeWidth={1.6}
+      />
+      <Path
+        d="M10 3.2V5.1M10 14.9V16.8M3.2 10H5.1M14.9 10H16.8M5.2 5.2L6.6 6.6M13.4 13.4L14.8 14.8M14.8 5.2L13.4 6.6M6.6 13.4L5.2 14.8"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
 export function TodayScreen(): React.ReactElement {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const brand = useBrand();
   const { theme } = useTheme();
   const audio = useSoundEngine();
+  const morningShield = useMorningShield();
   const {
     activePeriod,
     currentRealPeriod,
@@ -114,6 +137,7 @@ export function TodayScreen(): React.ReactElement {
   const [customizeVisible, setCustomizeVisible] = useState<boolean>(false);
   const [soundVisible, setSoundVisible] = useState<boolean>(false);
   const [rhythmVisible, setRhythmVisible] = useState<boolean>(false);
+  const [settingsVisible, setSettingsVisible] = useState<boolean>(false);
 
   const isWideViewport = width >= 600;
   const isUltraNarrow = width < 350;
@@ -365,6 +389,37 @@ export function TodayScreen(): React.ReactElement {
                       ? `${brand.copy.rhythmButton} · ${rhythmDaysCount}`
                       : brand.copy.rhythmButton}
                   </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    void soundEngine.playSfx('tap_wood');
+                    setSettingsVisible(true);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open settings"
+                  style={({ pressed }) => [
+                    styles.frostedCircleButton,
+                    {
+                      backgroundColor: morningShield.settings.enabled
+                        ? theme.colors.accentSoft
+                        : theme.colors.surfaceGlass,
+                      borderColor: morningShield.settings.enabled
+                        ? theme.colors.accentPrimary
+                        : theme.colors.borderSubtle,
+                      opacity: pressed ? 0.86 : 1,
+                      transform: [{ scale: pressed ? 0.96 : 1 }],
+                    },
+                  ]}
+                >
+                  <SettingsGearGlyph
+                    color={
+                      morningShield.settings.enabled
+                        ? theme.colors.accentPrimary
+                        : theme.colors.textPrimary
+                    }
+                  />
                 </Pressable>
               </View>
             </View>
@@ -961,6 +1016,11 @@ export function TodayScreen(): React.ReactElement {
         visible={rhythmVisible}
         onClose={() => setRhythmVisible(false)}
       />
+
+      <SettingsSheet
+        visible={settingsVisible}
+        onClose={() => setSettingsVisible(false)}
+      />
     </View>
   );
 }
@@ -1016,6 +1076,14 @@ const styles = StyleSheet.create({
   wordmarkText: {
     letterSpacing: 0.6,
     fontSize: 15,
+  },
+  frostedCircleButton: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   utilityActions: {
     flexDirection: 'row',

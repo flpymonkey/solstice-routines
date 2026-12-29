@@ -18,9 +18,27 @@ export interface BrandAppMeta {
   slug: string;
   bundleIdentifier: string;
   androidPackage: string;
+  appGroup?: string;
   themeColor: string;
   backgroundColor: string;
   faviconSvg: string;
+}
+
+export interface BrandShieldCopy {
+  settingsTitle: string;
+  settingsSubtitle: string;
+  toggleTitle: string;
+  toggleDescription: string;
+  shieldOverlayTitle: string;
+  shieldOverlaySubtitle: string;
+  shieldOverlayPrimaryButton: string;
+  shieldIconSystemName: string;
+  chooseAppsCta: string;
+  changeAppsCta: string;
+  grantAccessCta: string;
+  lockedStatusLabel: string;
+  unlockedStatusLabel: string;
+  scheduledStatusLabel: string;
 }
 
 export interface BrandSceneDescriptor {
@@ -80,6 +98,7 @@ export interface BrandCopy {
   syncSignInPrompt: string;
   ambientChoices: ReadonlyArray<{ key: AmbientSoundKey; label: string }>;
   moodOptions: ReadonlyArray<{ key: MoodKey; label: string; description: string }>;
+  morningShield: BrandShieldCopy;
   dailyVerseLabel?: string;
   habitVersePickerLabel?: string;
   habitVersePlaceholderRef?: string;

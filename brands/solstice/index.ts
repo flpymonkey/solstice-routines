@@ -88,6 +88,24 @@ export const brandConfig: BrandConfig = {
       label: m.label,
       description: m.caption,
     })),
+    morningShield: {
+      settingsTitle: 'Settings',
+      settingsSubtitle: 'Quiet guardrails & preferences',
+      toggleTitle: 'Morning App Lock',
+      toggleDescription:
+        'Keep distracting apps paused each morning until your Morning Ritual is complete.',
+      shieldOverlayTitle: 'Morning Ritual First',
+      shieldOverlaySubtitle:
+        'Complete your morning steps in Solstice to unlock your apps.',
+      shieldOverlayPrimaryButton: 'Back to Stillness',
+      shieldIconSystemName: 'sun.horizon.fill',
+      chooseAppsCta: 'Choose Apps to Block',
+      changeAppsCta: 'Edit Blocked Apps',
+      grantAccessCta: 'Allow Screen Time Access',
+      lockedStatusLabel: 'Apps paused until Morning Ritual is complete',
+      unlockedStatusLabel: 'Morning Ritual complete · apps unlocked for today',
+      scheduledStatusLabel: 'Scheduled for tomorrow morning',
+    },
   },
   iconKeys: SOLSTICE_ICON_KEYS,
   iconLabels: {

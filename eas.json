@@ -1,0 +1,40 @@
+{
+  "cli": {
+    "version": ">= 13.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "solstice-dev": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "APP_FLAVOR": "solstice"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "solstice-ios": {
+      "distribution": "store",
+      "env": {
+        "APP_FLAVOR": "solstice"
+      }
+    },
+    "selah-dev": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "APP_FLAVOR": "selah"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "selah-ios": {
+      "distribution": "store",
+      "env": {
+        "APP_FLAVOR": "selah"
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BrandProvider } from './src/brand';
 import { TodayScreen } from './src/screens/TodayScreen';
+import { MorningShieldProvider } from './src/shield';
 import { RoutineProvider, useRoutines } from './src/state/RoutineContext';
 import { ThemeProvider, useTheme } from './src/theme';
 
@@ -31,7 +32,9 @@ export default function App(): React.ReactElement {
     <SafeAreaProvider>
       <BrandProvider>
         <RoutineProvider>
-          <ThemedShell />
+          <MorningShieldProvider>
+            <ThemedShell />
+          </MorningShieldProvider>
         </RoutineProvider>
       </BrandProvider>
     </SafeAreaProvider>

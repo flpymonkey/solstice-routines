@@ -11,6 +11,13 @@ if (!fs.existsSync(metaPath)) {
 }
 
 const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+const appGroup = meta.appGroup || `group.${meta.bundleIdentifier}`;
+const appleTeamId = (process.env.APPLE_TEAM_ID || '').trim() || undefined;
+
+const deviceActivityPluginConfig = {
+  appGroup,
+  ...(appleTeamId ? { appleTeamId } : {}),
+};
 
 module.exports = {
   expo: {
@@ -28,6 +35,10 @@ module.exports = {
     ios: {
       supportsTablet: true,
       bundleIdentifier: meta.bundleIdentifier,
+      ...(appleTeamId ? { appleTeamId } : {}),
+      infoPlist: {
+        ITSAppUsesNonExemptEncryption: false,
+      },
     },
     android: {
       package: meta.androidPackage,
@@ -40,8 +51,20 @@ module.exports = {
       backgroundColor: meta.backgroundColor,
       themeColor: meta.themeColor,
     },
+    plugins: [
+      [
+        'expo-build-properties',
+        {
+          ios: {
+            deploymentTarget: '16.0',
+          },
+        },
+      ],
+      ['react-native-device-activity', deviceActivityPluginConfig],
+    ],
     extra: {
       appFlavor: meta.id,
+      appGroup,
     },
   },
 };
