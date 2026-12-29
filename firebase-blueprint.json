@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "Routine": {
+      "title": "Routine",
+      "description": "A customizable daily routine for Morning, Afternoon, or Evening owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the routine owner.",
+          "maxLength": 128
+        },
+        "period": {
+          "type": "string",
+          "description": "Time of day period: morning, afternoon, or evening.",
+          "pattern": "^(morning|afternoon|evening)$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display name for this routine.",
+          "maxLength": 80
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Short calming subtitle or intention for this routine.",
+          "maxLength": 140
+        },
+        "reminderTime": {
+          "type": "string",
+          "description": "Preferred gentle reminder time in HH:MM format.",
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "ambientSound": {
+          "type": "string",
+          "description": "Ambient soundscape preference for this routine.",
+          "pattern": "^(morning|afternoon|evening|off)$"
+        },
+        "habits": {
+          "type": "array",
+          "description": "Ordered list of habits within the routine (up to 25 items).",
+          "maxItems": 25
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO-8601 timestamp of last update.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "period", "title", "reminderTime", "ambientSound", "habits", "updatedAt"]
+    },
+    "DailyCheckin": {
+      "title": "DailyCheckin",
+      "description": "Daily completed habits, completed routine periods, and optional gentle reflection owned by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the check-in owner.",
+          "maxLength": 128
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Calendar date in YYYY-MM-DD format.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "completedHabitIds": {
+          "type": "array",
+          "description": "List of habit IDs completed on this date.",
+          "maxItems": 100
+        },
+        "completedPeriods": {
+          "type": "array",
+          "description": "Routine periods completed on this date.",
+          "maxItems": 3
+        },
+        "mood": {
+          "type": "string",
+          "description": "Optional gentle mood tag logged after a ritual.",
+          "pattern": "^(calm|energized|grateful|grounded|rested|)$"
+        },
+        "reflection": {
+          "type": "string",
+          "description": "Optional brief gratitude or wind-down reflection note.",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO-8601 timestamp of last update.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "dateKey", "completedHabitIds", "completedPeriods", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/routines/{routineId}": {
+      "schema": "Routine",
+      "description": "User-owned Morning, Afternoon, and Evening routine configurations."
+    },
+    "/checkins/{checkinId}": {
+      "schema": "DailyCheckin",
+      "description": "User-owned daily habit completions and gentle reflections."
+    }
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+web-build/
+.env
+.env.*
+*.log
+.DS_Store
+*.tsbuildinfo
+coverage/
+pipeline/stills/
+pipeline/remotion/node_modules/
+pipeline/remotion/.remotion/
+__pycache__/
+*.pyc

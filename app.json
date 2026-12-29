@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Solstice",
+    "slug": "solstice-routines",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FDF7F0",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#FDF7F0",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.solstice.routines"
+    },
+    "android": {
+      "package": "com.solstice.routines"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Solstice",
+      "shortName": "Solstice",
+      "backgroundColor": "#FDF7F0",
+      "themeColor": "#FDF7F0"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "solstice-painterly-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Solstice Remotion + Three.js 2.5D GLSL Painterly Shader Studio (interactive preview & 1080x1920 Reels export)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:app": "remotion render src/index.ts",
+    "render:reel": "remotion render src/index.ts --gl=swiftshader",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.242",
+    "@remotion/noise": "^4.0.242",
+    "@remotion/paths": "^4.0.242",
+    "@remotion/three": "^4.0.242",
+    "culori": "^4.0.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.242",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@types/culori": "^3.3.4",
+    "@types/react": "^18.3.12",
+    "@types/three": "^0.169.0",
+    "typescript": "^5.6.3"
+  }
+}
