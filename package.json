@@ -21,7 +21,8 @@
     "scenes:build": "python3 pipeline/build_scenes.py --workers 4 && mkdir -p public/scenes && cp assets/scenes/*.mp4 assets/scenes/*.webp public/scenes/",
     "scenes:build:selah": "python3 pipeline/build_scenes.py --brand selah --workers 4",
     "scenes:qa": "python3 pipeline/qa_gate.py",
-    "scenes:qa:selah": "python3 pipeline/qa_gate.py --brand selah"
+    "scenes:qa:selah": "python3 pipeline/qa_gate.py --brand selah",
+    "android": "expo run:android"
   },
   "dependencies": {
     "@expo/metro-runtime": "~4.0.0",
@@ -29,9 +30,11 @@
     "expo": "~52.0.0",
     "expo-av": "~15.0.1",
     "expo-build-properties": "^0.13.3",
+    "expo-dev-client": "~5.0.20",
     "expo-haptics": "~14.0.0",
     "expo-linear-gradient": "~14.0.1",
     "expo-status-bar": "~2.0.0",
+    "expo-system-ui": "~4.0.9",
     "express": "^4.21.1",
     "firebase": "^11.0.0",
     "react": "18.3.1",
