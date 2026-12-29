@@ -444,7 +444,7 @@ export function GuidedRitualScreen({
             period={period}
             paused={isPaused}
             active={visible && !isCelebration}
-            scrimStrength="medium"
+            scrimStrength="light"
             style={StyleSheet.absoluteFillObject}
           />
         ) : (
@@ -475,8 +475,8 @@ export function GuidedRitualScreen({
             style={[
               styles.contentFrame,
               {
-                paddingTop: Math.max(insets.top + 12, 24),
-                paddingBottom: Math.max(insets.bottom + 18, 24),
+                paddingTop: Math.max(insets.top + 12, 22),
+                paddingBottom: Math.max(insets.bottom + 16, 22),
               },
             ]}
           >
@@ -490,7 +490,9 @@ export function GuidedRitualScreen({
                 style={({ pressed }) => [
                   styles.topPillButton,
                   {
-                    backgroundColor: theme.colors.surfaceGlassStrong,
+                    backgroundColor: theme.isDark
+                      ? 'rgba(18, 22, 42, 0.44)'
+                      : 'rgba(255, 250, 245, 0.54)',
                     borderColor: theme.colors.borderSubtle,
                     opacity: pressed ? 0.86 : 1,
                     transform: [{ scale: pressed ? 0.96 : 1 }],
@@ -521,9 +523,10 @@ export function GuidedRitualScreen({
                             ? theme.colors.accentPrimary
                             : isDone
                             ? theme.colors.progressFill
-                            : theme.colors.surfaceGlassStrong,
-                          borderColor: theme.colors.borderSubtle,
-                          borderWidth: isActive || isDone ? 0 : 1,
+                            : theme.isDark
+                            ? 'rgba(245, 241, 232, 0.34)'
+                            : 'rgba(46, 31, 39, 0.24)',
+                          borderWidth: 0,
                         },
                       ]}
                     />
@@ -545,7 +548,9 @@ export function GuidedRitualScreen({
                   {
                     backgroundColor: audio.ambientActive
                       ? theme.colors.accentSoft
-                      : theme.colors.surfaceGlassStrong,
+                      : theme.isDark
+                      ? 'rgba(18, 22, 42, 0.44)'
+                      : 'rgba(255, 250, 245, 0.54)',
                     borderColor: audio.ambientActive
                       ? theme.colors.accentPrimary
                       : theme.colors.borderSubtle,
@@ -576,13 +581,13 @@ export function GuidedRitualScreen({
               </Pressable>
             </View>
 
-            {/* Center Focus Card */}
-            <ScrollView
-              contentContainerStyle={styles.scrollCenter}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {isCelebration ? (
+            {/* Open Canvas Layout (Celebration uses subtle GlassCard; Active Step floats transparently over living painting) */}
+            {isCelebration ? (
+              <ScrollView
+                contentContainerStyle={styles.scrollCenter}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
                 <GlassCard
                   variant="strong"
                   radius={28}
@@ -692,46 +697,87 @@ export function GuidedRitualScreen({
                     style={{ marginTop: spacing.lg }}
                   />
                 </GlassCard>
-              ) : currentHabit ? (
-                <GlassCard
-                  variant="glass"
-                  radius={28}
-                  padding={spacing.xl}
-                  style={styles.focusCard}
-                >
-                  <Text
+              </ScrollView>
+            ) : currentHabit ? (
+              <View style={styles.openCanvasLayout}>
+                {/* Upper Editorial Corridor: Title + Whisper Cue + Ethereal Breathing Timer */}
+                <View style={styles.upperCorridor}>
+                  <View
                     style={[
-                      typography.caption,
-                      styles.stepBadge,
-                      { color: theme.colors.accentPrimary },
+                      styles.sceneEyebrowPill,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(18, 22, 42, 0.42)'
+                          : 'rgba(255, 250, 245, 0.56)',
+                        borderColor: theme.colors.borderSubtle,
+                      },
                     ]}
                   >
-                    {`Step ${stepIndex + 1} of ${habits.length} · ${
-                      currentScene?.title ?? routine.title
-                    }`}
-                  </Text>
-                  {currentScene ? (
                     <Text
                       numberOfLines={1}
                       style={[
                         typography.caption,
-                        styles.sceneWhisper,
-                        { color: theme.colors.textMuted },
+                        styles.stepBadge,
+                        { color: theme.colors.accentPrimary },
                       ]}
                     >
-                      {currentScene.atmosphere}
+                      {`Step ${stepIndex + 1} of ${habits.length} · ${
+                        currentScene?.title ?? routine.title
+                      }`}
                     </Text>
-                  ) : null}
+                  </View>
 
+                  <CrossFadeView
+                    transitionKey={currentHabit.id}
+                    offsetY={8}
+                    style={styles.stepCopyWrap}
+                  >
+                    <Text
+                      style={[
+                        typography.displayHero,
+                        styles.centeredText,
+                        styles.canvasTitle,
+                        {
+                          color: theme.colors.textPrimary,
+                          textShadowColor: theme.isDark
+                            ? 'rgba(10, 12, 24, 0.72)'
+                            : 'rgba(255, 250, 245, 0.88)',
+                        },
+                      ]}
+                    >
+                      {currentHabit.title}
+                    </Text>
+
+                    {currentHabit.cue ? (
+                      <Text
+                        style={[
+                          typography.bodyRegular,
+                          styles.centeredText,
+                          styles.canvasCue,
+                          {
+                            color: theme.colors.textPrimary,
+                            textShadowColor: theme.isDark
+                              ? 'rgba(10, 12, 24, 0.65)'
+                              : 'rgba(255, 250, 245, 0.90)',
+                          },
+                        ]}
+                      >
+                        {currentHabit.cue}
+                      </Text>
+                    ) : null}
+                  </CrossFadeView>
+
+                  {/* Ethereal Translucent Breathing Orb — Painting Glows Right Around & Through It */}
                   <View style={styles.ringWrap}>
-                    {/* Fleeting +1 min confirmation micro-pill */}
                     {plusOneToastVisible ? (
                       <Animated.View
                         pointerEvents="none"
                         style={[
                           styles.plusOnePill,
                           {
-                            backgroundColor: theme.colors.accentSoft,
+                            backgroundColor: theme.isDark
+                              ? 'rgba(18, 22, 42, 0.72)'
+                              : 'rgba(255, 250, 245, 0.82)',
                             borderColor: theme.colors.accentPrimary,
                             opacity: plusOneOpacity,
                             transform: [{ translateY: plusOneTranslateY }],
@@ -752,9 +798,8 @@ export function GuidedRitualScreen({
                       </Animated.View>
                     ) : null}
 
-                    {/* Living Breathing Lotus Halo centered behind the timer ring */}
                     <BreathingLotusOrb
-                      size={224}
+                      size={186}
                       period={period}
                       paused={isPaused}
                       active={visible && !isCelebration}
@@ -762,25 +807,39 @@ export function GuidedRitualScreen({
                       style={styles.lotusOrb}
                     />
 
+                    <View
+                      style={[
+                        styles.ringMistDisc,
+                        {
+                          backgroundColor: theme.isDark
+                            ? 'rgba(16, 20, 40, 0.34)'
+                            : 'rgba(255, 250, 245, 0.36)',
+                        },
+                      ]}
+                    />
+
                     <RitualProgressRing
                       progress={timerProgress}
-                      size={200}
-                      strokeWidth={7}
+                      size={162}
+                      strokeWidth={6}
                       breathing={false}
                       showGlowDot
                     >
                       <View style={styles.ringCenterContent}>
                         <HabitIcon
                           name={currentHabit.icon}
-                          size={26}
+                          size={22}
                           color={theme.colors.accentPrimary}
                         />
                         <Text
                           style={[
                             typography.displayTimer,
+                            styles.compactTimerDigits,
                             {
                               color: theme.colors.textPrimary,
-                              marginTop: 6,
+                              textShadowColor: theme.isDark
+                                ? 'rgba(10, 12, 24, 0.55)'
+                                : 'rgba(255, 250, 245, 0.75)',
                             },
                           ]}
                         >
@@ -790,9 +849,10 @@ export function GuidedRitualScreen({
                           style={[
                             typography.caption,
                             {
-                              color: theme.colors.textMuted,
-                              marginTop: 2,
+                              color: theme.colors.textPrimary,
                               opacity: breathTextOpacity,
+                              fontSize: 11,
+                              marginTop: 1,
                             },
                           ]}
                         >
@@ -807,45 +867,19 @@ export function GuidedRitualScreen({
                       </View>
                     </RitualProgressRing>
                   </View>
+                </View>
 
-                  <CrossFadeView
-                    transitionKey={currentHabit.id}
-                    offsetY={10}
-                    style={styles.stepCopyWrap}
-                  >
-                    <Text
-                      style={[
-                        typography.titleLarge,
-                        styles.centeredText,
-                        { color: theme.colors.textPrimary },
-                      ]}
-                    >
-                      {currentHabit.title}
-                    </Text>
+                {/* Open Art Window: Keeps Lower-Third Grounded Focal Painting 100% Unobstructed */}
+                <View style={styles.artWindowSpacer} pointerEvents="none" />
 
-                    {currentHabit.cue ? (
-                      <Text
-                        style={[
-                          typography.bodyRegular,
-                          styles.centeredText,
-                          {
-                            color: theme.colors.textSecondary,
-                            marginTop: spacing.sm,
-                          },
-                        ]}
-                      >
-                        {currentHabit.cue}
-                      </Text>
-                    ) : null}
-                  </CrossFadeView>
-
+                {/* Minimalist Floating Bottom Control Dock */}
+                <View style={styles.bottomControlDock}>
                   <CalmButton
                     label={isLastStep ? 'Finish Ritual' : 'Complete Step'}
                     onPress={handleCompleteStep}
                     variant="primary"
-                    size="lg"
+                    size="md"
                     fullWidth
-                    style={{ marginTop: spacing.xl }}
                   />
 
                   <View style={styles.secondaryDock}>
@@ -856,7 +890,9 @@ export function GuidedRitualScreen({
                       style={({ pressed }) => [
                         styles.secondaryPill,
                         {
-                          backgroundColor: theme.colors.surfaceCardSubtle,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(18, 22, 42, 0.56)'
+                            : 'rgba(255, 250, 245, 0.68)',
                           borderColor: theme.colors.borderSubtle,
                           opacity: pressed ? 0.86 : 1,
                           transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -880,7 +916,9 @@ export function GuidedRitualScreen({
                       style={({ pressed }) => [
                         styles.secondaryPill,
                         {
-                          backgroundColor: theme.colors.surfaceCardSubtle,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(18, 22, 42, 0.56)'
+                            : 'rgba(255, 250, 245, 0.68)',
                           borderColor: theme.colors.borderSubtle,
                           opacity: pressed ? 0.86 : 1,
                           transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -904,7 +942,9 @@ export function GuidedRitualScreen({
                       style={({ pressed }) => [
                         styles.secondaryPill,
                         {
-                          backgroundColor: theme.colors.surfaceCardSubtle,
+                          backgroundColor: theme.isDark
+                            ? 'rgba(18, 22, 42, 0.56)'
+                            : 'rgba(255, 250, 245, 0.68)',
                           borderColor: theme.colors.borderSubtle,
                           opacity: pressed ? 0.86 : 1,
                           transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -914,7 +954,7 @@ export function GuidedRitualScreen({
                       <Text
                         style={[
                           typography.labelMedium,
-                          { color: theme.colors.textSecondary },
+                          { color: theme.colors.textPrimary },
                         ]}
                       >
                         Skip gently
@@ -928,15 +968,20 @@ export function GuidedRitualScreen({
                       style={[
                         typography.caption,
                         styles.upNextWhisper,
-                        { color: theme.colors.textMuted },
+                        {
+                          color: theme.colors.textPrimary,
+                          textShadowColor: theme.isDark
+                            ? 'rgba(10, 12, 24, 0.72)'
+                            : 'rgba(255, 250, 245, 0.85)',
+                        },
                       ]}
                     >
                       {`Up next · ${nextHabit.title} (${nextHabit.durationMinutes}m)`}
                     </Text>
                   ) : null}
-                </GlassCard>
-              ) : null}
-            </ScrollView>
+                </View>
+              </View>
+            ) : null}
           </View>
         </KeyboardAvoidingView>
       </View>
@@ -1004,21 +1049,56 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
+  openCanvasLayout: {
+    flex: 1,
+    width: '100%',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  upperCorridor: {
+    width: '100%',
+    alignItems: 'center',
+    paddingTop: spacing.xs,
+  },
+  sceneEyebrowPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    marginBottom: spacing.sm,
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(10px)' } as Record<string, string>)
+      : {}),
+  },
   stepBadge: {
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     textAlign: 'center',
-  },
-  sceneWhisper: {
-    marginTop: 3,
     fontSize: 11,
-    textAlign: 'center',
-    opacity: 0.85,
+    fontWeight: '600',
+  },
+  stepCopyWrap: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  canvasTitle: {
+    fontSize: 27,
+    lineHeight: 33,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 10,
+  },
+  canvasCue: {
+    marginTop: 6,
+    maxWidth: 320,
+    opacity: 0.92,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
   },
   ringWrap: {
-    width: 224,
-    height: 224,
-    marginVertical: spacing.lg,
+    width: 190,
+    height: 190,
+    marginTop: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -1026,9 +1106,18 @@ const styles = StyleSheet.create({
   lotusOrb: {
     position: 'absolute',
   },
+  ringMistDisc: {
+    position: 'absolute',
+    width: 146,
+    height: 146,
+    borderRadius: 73,
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(8px)' } as Record<string, string>)
+      : {}),
+  },
   plusOnePill: {
     position: 'absolute',
-    top: -12,
+    top: -10,
     zIndex: 10,
     paddingHorizontal: 12,
     paddingVertical: 4,
@@ -1039,7 +1128,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepCopyWrap: {
+  compactTimerDigits: {
+    fontSize: 34,
+    lineHeight: 40,
+    marginTop: 3,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  artWindowSpacer: {
+    flex: 1,
+    minHeight: 72,
+  },
+  bottomControlDock: {
     width: '100%',
     alignItems: 'center',
   },
@@ -1052,21 +1152,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     width: '100%',
     gap: spacing.sm,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
   },
   secondaryPill: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 40,
     borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(12px)' } as Record<string, string>)
+      : {}),
   },
   upNextWhisper: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     textAlign: 'center',
-    opacity: 0.88,
+    opacity: 0.9,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   bloomWrap: {
     marginBottom: spacing.sm,

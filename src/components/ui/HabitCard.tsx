@@ -300,15 +300,35 @@ export function HabitCard({
   const hasEditActions = Boolean(onMoveUp || onMoveDown || onEdit || onDelete);
   const renderArtPeek = showArtPeek && !editMode;
 
-  const peekVeilColors = useMemo<[string, string, string]>(() => {
+  const peekVeilColors = useMemo<[string, string, string, string]>(() => {
     if (isCompletedRow) {
       return theme.isDark
-        ? ['rgba(27, 42, 50, 1)', 'rgba(27, 42, 50, 0.94)', 'rgba(27, 42, 50, 0.36)']
-        : ['rgba(228, 242, 235, 1)', 'rgba(228, 242, 235, 0.95)', 'rgba(228, 242, 235, 0.38)'];
+        ? [
+            'rgba(23, 39, 46, 0.86)',
+            'rgba(23, 39, 46, 0.68)',
+            'rgba(23, 39, 46, 0.34)',
+            'rgba(23, 39, 46, 0.14)',
+          ]
+        : [
+            'rgba(232, 245, 238, 0.88)',
+            'rgba(232, 245, 238, 0.68)',
+            'rgba(232, 245, 238, 0.30)',
+            'rgba(232, 245, 238, 0.12)',
+          ];
     }
     return theme.isDark
-      ? ['rgba(30, 34, 61, 1)', 'rgba(30, 34, 61, 0.93)', 'rgba(30, 34, 61, 0.24)']
-      : ['rgba(255, 255, 255, 1)', 'rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.26)'];
+      ? [
+          'rgba(22, 26, 48, 0.82)',
+          'rgba(22, 26, 48, 0.60)',
+          'rgba(22, 26, 48, 0.24)',
+          'rgba(22, 26, 48, 0.08)',
+        ]
+      : [
+          'rgba(255, 250, 245, 0.84)',
+          'rgba(255, 250, 245, 0.62)',
+          'rgba(255, 250, 245, 0.22)',
+          'rgba(255, 250, 245, 0.06)',
+        ];
   }, [isCompletedRow, theme.isDark]);
 
   return (
@@ -333,7 +353,7 @@ export function HabitCard({
           theme.shadows.card,
         ]}
       >
-        {/* Whisper-soft inner-clipped painterly art peek (keeps outer SparkleBurst unclipped) */}
+        {/* Full-card painterly backdrop with soft left-to-right readability glaze */}
         {renderArtPeek ? (
           <View pointerEvents="none" style={styles.artPeekClip}>
             <Image
@@ -344,17 +364,17 @@ export function HabitCard({
                 {
                   opacity: isCompletedRow
                     ? theme.isDark
-                      ? 0.14
-                      : 0.1
+                      ? 0.48
+                      : 0.40
                     : theme.isDark
-                    ? 0.24
-                    : 0.16,
+                    ? 0.82
+                    : 0.72,
                 },
               ]}
             />
             <LinearGradient
               colors={peekVeilColors}
-              locations={[0, 0.52, 1]}
+              locations={[0, 0.44, 0.76, 1]}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={StyleSheet.absoluteFill}

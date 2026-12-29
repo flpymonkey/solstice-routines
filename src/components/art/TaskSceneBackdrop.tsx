@@ -39,29 +39,34 @@ interface HtmlVideoHandle {
   play?: () => Promise<void>;
   pause?: () => void;
   muted?: boolean;
+  defaultMuted?: boolean;
+  setAttribute?: (name: string, value: string) => void;
 }
 
 const SCRIM_RGB: Record<TimePeriod, { edge: string; mid: string }> = {
   morning: { edge: '255, 246, 238', mid: '253, 232, 215' },
   afternoon: { edge: '244, 249, 246', mid: '229, 242, 236' },
-  evening: { edge: '16, 19, 38', mid: '26, 29, 54' },
+  evening: { edge: '14, 17, 34', mid: '20, 24, 46' },
 };
 
 const SCRIM_ALPHA: Record<
   ScrimStrength,
-  { lightTheme: readonly [number, number, number]; darkTheme: readonly [number, number, number] }
+  {
+    lightTheme: readonly [number, number, number, number];
+    darkTheme: readonly [number, number, number, number];
+  }
 > = {
   light: {
-    lightTheme: [0.24, 0.14, 0.28],
-    darkTheme: [0.34, 0.2, 0.4],
+    lightTheme: [0.28, 0.06, 0.04, 0.34],
+    darkTheme: [0.36, 0.08, 0.08, 0.48],
   },
   medium: {
-    lightTheme: [0.44, 0.24, 0.52],
-    darkTheme: [0.54, 0.32, 0.62],
+    lightTheme: [0.38, 0.14, 0.12, 0.44],
+    darkTheme: [0.46, 0.18, 0.18, 0.56],
   },
   strong: {
-    lightTheme: [0.64, 0.44, 0.72],
-    darkTheme: [0.7, 0.5, 0.78],
+    lightTheme: [0.58, 0.34, 0.34, 0.64],
+    darkTheme: [0.64, 0.42, 0.42, 0.72],
   },
 };
 
@@ -78,10 +83,14 @@ function WebLoopingVideo({
 }): React.ReactElement {
   const videoRef = useRef<HtmlVideoHandle | null>(null);
 
-  useEffect(() => {
+  const ensurePlayback = (): void => {
     const el = videoRef.current;
     if (!el) return;
+    el.defaultMuted = true;
     el.muted = true;
+    el.setAttribute?.('muted', '');
+    el.setAttribute?.('playsinline', '');
+    el.setAttribute?.('webkit-playsinline', '');
     if (paused) {
       el.pause?.();
     } else {
@@ -90,10 +99,23 @@ function WebLoopingVideo({
         result.catch(() => {});
       }
     }
+  };
+
+  useEffect(() => {
+    ensurePlayback();
   }, [paused, src]);
 
   return React.createElement('video', {
-    ref: videoRef,
+    ref: (node: HtmlVideoHandle | null) => {
+      videoRef.current = node;
+      if (node) {
+        node.defaultMuted = true;
+        node.muted = true;
+        node.setAttribute?.('muted', '');
+        node.setAttribute?.('playsinline', '');
+        node.setAttribute?.('webkit-playsinline', '');
+      }
+    },
     src,
     poster,
     autoPlay: !paused,
@@ -102,6 +124,8 @@ function WebLoopingVideo({
     playsInline: true,
     preload: 'auto',
     'aria-hidden': true,
+    onCanPlay: ensurePlayback,
+    onLoadedData: ensurePlayback,
     onError: onFailed,
     style: {
       position: 'absolute',
@@ -122,7 +146,7 @@ export function TaskSceneBackdrop({
   period,
   paused = false,
   active = true,
-  scrimStrength = 'medium',
+  scrimStrength = 'light',
   style,
 }: TaskSceneBackdropProps): React.ReactElement {
   const theme = getTheme(period);
@@ -170,14 +194,15 @@ export function TaskSceneBackdrop({
   const shouldRenderVideo =
     active && !reducedMotion && videoFailedKey !== sceneKey;
 
-  const scrimColors = useMemo<[string, string, string]>(() => {
+  const scrimColors = useMemo<[string, string, string, string]>(() => {
     const rgb = SCRIM_RGB[period];
-    const [topA, midA, botA] = theme.isDark
+    const [topA, upperMidA, lowerMidA, botA] = theme.isDark
       ? SCRIM_ALPHA[scrimStrength].darkTheme
       : SCRIM_ALPHA[scrimStrength].lightTheme;
     return [
       `rgba(${rgb.edge}, ${topA})`,
-      `rgba(${rgb.mid}, ${midA})`,
+      `rgba(${rgb.mid}, ${upperMidA})`,
+      `rgba(${rgb.mid}, ${lowerMidA})`,
       `rgba(${rgb.edge}, ${botA})`,
     ];
   }, [period, scrimStrength, theme.isDark]);
@@ -240,7 +265,7 @@ export function TaskSceneBackdrop({
       {/* Delicate circadian readability glaze */}
       <LinearGradient
         colors={scrimColors}
-        locations={[0, 0.48, 1]}
+        locations={[0, 0.28, 0.72, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
