@@ -153,14 +153,10 @@ export function GuidedRitualScreen({
   const [isCelebration, setIsCelebration] = useState<boolean>(false);
   const [selectedMood, setSelectedMood] = useState<MoodKey | ''>('');
   const [reflection, setReflection] = useState<string>('');
-  const [plusOneToastVisible, setPlusOneToastVisible] = useState<boolean>(false);
 
   const timerZeroNotifiedRef = useRef<boolean>(false);
   const celebrationSavedRef = useRef<boolean>(false);
   const breathTextOpacity = useRef(new Animated.Value(1)).current;
-  const plusOneOpacity = useRef(new Animated.Value(0)).current;
-  const plusOneTranslateY = useRef(new Animated.Value(6)).current;
-  const plusOneAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const enterCelebration = useCallback(
     (playSound = true) => {
@@ -196,7 +192,6 @@ export function GuidedRitualScreen({
     setCompletedSessionSteps([]);
     setSelectedMood(todayCheckin.mood ?? '');
     setReflection(todayCheckin.reflection ?? '');
-    setPlusOneToastVisible(false);
     timerZeroNotifiedRef.current = false;
     celebrationSavedRef.current = false;
 
@@ -233,12 +228,6 @@ export function GuidedRitualScreen({
       fade.stop();
     };
   }, [breathPhase, visible, isCelebration, isPaused, reducedMotion, breathTextOpacity]);
-
-  useEffect(() => {
-    return () => {
-      plusOneAnimRef.current?.stop();
-    };
-  }, []);
 
   const currentHabit = habits[stepIndex];
   const nextHabit = habits[stepIndex + 1];
@@ -306,58 +295,6 @@ export function GuidedRitualScreen({
         routine.ambientSound === 'off' ? period : routine.ambientSound;
       void soundEngine.setAmbient(targetPeriod, true);
     }
-  };
-
-  const handleAddMinute = (): void => {
-    void soundEngine.playSfx('tap_wood');
-    triggerHaptic('soft');
-    timerZeroNotifiedRef.current = false;
-    setTotalSeconds((prev) => prev + 60);
-    setRemainingSeconds((prev) => prev + 60);
-
-    plusOneAnimRef.current?.stop();
-    setPlusOneToastVisible(true);
-    plusOneOpacity.setValue(0);
-    plusOneTranslateY.setValue(reducedMotion ? 0 : 6);
-
-    const sequence = Animated.sequence([
-      Animated.parallel([
-        Animated.timing(plusOneOpacity, {
-          toValue: 1,
-          duration: 180,
-          easing: MOTION.easing.calm,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.timing(plusOneTranslateY, {
-          toValue: reducedMotion ? 0 : -4,
-          duration: 240,
-          easing: MOTION.easing.calm,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-      ]),
-      Animated.delay(580),
-      Animated.parallel([
-        Animated.timing(plusOneOpacity, {
-          toValue: 0,
-          duration: 320,
-          easing: MOTION.easing.calm,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.timing(plusOneTranslateY, {
-          toValue: reducedMotion ? 0 : -12,
-          duration: 320,
-          easing: MOTION.easing.calm,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-      ]),
-    ]);
-
-    plusOneAnimRef.current = sequence;
-    sequence.start(({ finished }) => {
-      if (finished) {
-        setPlusOneToastVisible(false);
-      }
-    });
   };
 
   const handleTogglePause = (): void => {
@@ -730,7 +667,16 @@ export function GuidedRitualScreen({
                   <CrossFadeView
                     transitionKey={currentHabit.id}
                     offsetY={8}
-                    style={styles.stepCopyWrap}
+                    style={[
+                      styles.stepCopyWrap,
+                      styles.textMistBackdrop,
+                      {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(14, 17, 34, 0.38)'
+                          : 'rgba(255, 250, 245, 0.48)',
+                        shadowColor: theme.isDark ? '#0B0E1E' : '#FFF8F1',
+                      },
+                    ]}
                   >
                     <Text
                       style={[
@@ -740,8 +686,8 @@ export function GuidedRitualScreen({
                         {
                           color: theme.colors.textPrimary,
                           textShadowColor: theme.isDark
-                            ? 'rgba(10, 12, 24, 0.72)'
-                            : 'rgba(255, 250, 245, 0.88)',
+                            ? 'rgba(8, 10, 22, 0.85)'
+                            : 'rgba(255, 250, 245, 0.95)',
                         },
                       ]}
                     >
@@ -757,8 +703,8 @@ export function GuidedRitualScreen({
                           {
                             color: theme.colors.textPrimary,
                             textShadowColor: theme.isDark
-                              ? 'rgba(10, 12, 24, 0.65)'
-                              : 'rgba(255, 250, 245, 0.90)',
+                              ? 'rgba(8, 10, 22, 0.80)'
+                              : 'rgba(255, 250, 245, 0.95)',
                           },
                         ]}
                       >
@@ -769,35 +715,6 @@ export function GuidedRitualScreen({
 
                   {/* Ethereal Translucent Breathing Orb — Painting Glows Right Around & Through It */}
                   <View style={styles.ringWrap}>
-                    {plusOneToastVisible ? (
-                      <Animated.View
-                        pointerEvents="none"
-                        style={[
-                          styles.plusOnePill,
-                          {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(18, 22, 42, 0.72)'
-                              : 'rgba(255, 250, 245, 0.82)',
-                            borderColor: theme.colors.accentPrimary,
-                            opacity: plusOneOpacity,
-                            transform: [{ translateY: plusOneTranslateY }],
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            typography.caption,
-                            {
-                              color: theme.colors.accentPrimary,
-                              fontWeight: '600',
-                            },
-                          ]}
-                        >
-                          +1 min added
-                        </Text>
-                      </Animated.View>
-                    ) : null}
-
                     <BreathingLotusOrb
                       size={186}
                       period={period}
@@ -812,8 +729,9 @@ export function GuidedRitualScreen({
                         styles.ringMistDisc,
                         {
                           backgroundColor: theme.isDark
-                            ? 'rgba(16, 20, 40, 0.34)'
-                            : 'rgba(255, 250, 245, 0.36)',
+                            ? 'rgba(14, 17, 34, 0.48)'
+                            : 'rgba(255, 250, 245, 0.50)',
+                          shadowColor: theme.isDark ? '#0B0E1E' : '#FFF8F1',
                         },
                       ]}
                     />
@@ -910,32 +828,6 @@ export function GuidedRitualScreen({
                     </Pressable>
 
                     <Pressable
-                      onPress={handleAddMinute}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.secondaryPill,
-                        {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(18, 22, 42, 0.56)'
-                            : 'rgba(255, 250, 245, 0.68)',
-                          borderColor: theme.colors.borderSubtle,
-                          opacity: pressed ? 0.86 : 1,
-                          transform: [{ scale: pressed ? 0.97 : 1 }],
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          typography.labelMedium,
-                          { color: theme.colors.textPrimary },
-                        ]}
-                      >
-                        +1 min
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
                       onPress={handleSkipStep}
                       hitSlop={8}
                       accessibilityRole="button"
@@ -963,21 +855,27 @@ export function GuidedRitualScreen({
                   </View>
 
                   {!isLastStep && nextHabit ? (
-                    <Text
-                      numberOfLines={1}
+                    <View
                       style={[
-                        typography.caption,
-                        styles.upNextWhisper,
+                        styles.upNextPill,
                         {
-                          color: theme.colors.textPrimary,
-                          textShadowColor: theme.isDark
-                            ? 'rgba(10, 12, 24, 0.72)'
-                            : 'rgba(255, 250, 245, 0.85)',
+                          backgroundColor: theme.isDark
+                            ? 'rgba(14, 17, 34, 0.44)'
+                            : 'rgba(255, 250, 245, 0.56)',
                         },
                       ]}
                     >
-                      {`Up next · ${nextHabit.title} (${nextHabit.durationMinutes}m)`}
-                    </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          typography.caption,
+                          styles.upNextWhisper,
+                          { color: theme.colors.textPrimary },
+                        ]}
+                      >
+                        {`Up next · ${nextHabit.title} (${nextHabit.durationMinutes}m)`}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
               </View>
@@ -1080,20 +978,30 @@ const styles = StyleSheet.create({
   stepCopyWrap: {
     width: '100%',
     alignItems: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+  },
+  textMistBackdrop: {
+    borderRadius: radii.card,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.45,
+    shadowRadius: 22,
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(8px)' } as Record<string, string>)
+      : {}),
   },
   canvasTitle: {
     fontSize: 27,
     lineHeight: 33,
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 10,
+    textShadowRadius: 12,
   },
   canvasCue: {
     marginTop: 6,
     maxWidth: 320,
-    opacity: 0.92,
+    opacity: 0.94,
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 8,
+    textShadowRadius: 10,
   },
   ringWrap: {
     width: 190,
@@ -1111,18 +1019,12 @@ const styles = StyleSheet.create({
     width: 146,
     height: 146,
     borderRadius: 73,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.38,
+    shadowRadius: 18,
     ...(Platform.OS === 'web'
-      ? ({ backdropFilter: 'blur(8px)' } as Record<string, string>)
+      ? ({ backdropFilter: 'blur(10px)' } as Record<string, string>)
       : {}),
-  },
-  plusOnePill: {
-    position: 'absolute',
-    top: -10,
-    zIndex: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
-    borderWidth: 1,
   },
   ringCenterContent: {
     alignItems: 'center',
@@ -1133,7 +1035,7 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     marginTop: 3,
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
+    textShadowRadius: 8,
   },
   artWindowSpacer: {
     flex: 1,
@@ -1166,12 +1068,18 @@ const styles = StyleSheet.create({
       ? ({ backdropFilter: 'blur(12px)' } as Record<string, string>)
       : {}),
   },
-  upNextWhisper: {
+  upNextPill: {
     marginTop: spacing.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(8px)' } as Record<string, string>)
+      : {}),
+  },
+  upNextWhisper: {
     textAlign: 'center',
-    opacity: 0.9,
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
+    opacity: 0.92,
   },
   bloomWrap: {
     marginBottom: spacing.sm,
