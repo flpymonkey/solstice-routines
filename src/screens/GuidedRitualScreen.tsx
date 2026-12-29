@@ -230,7 +230,6 @@ export function GuidedRitualScreen({
   }, [breathPhase, visible, isCelebration, isPaused, reducedMotion, breathTextOpacity]);
 
   const currentHabit = habits[stepIndex];
-  const nextHabit = habits[stepIndex + 1];
   const currentScene = useMemo(
     () => (currentHabit ? getSceneDescriptor(currentHabit.icon) : null),
     [currentHabit]
@@ -853,30 +852,6 @@ export function GuidedRitualScreen({
                       </Text>
                     </Pressable>
                   </View>
-
-                  {!isLastStep && nextHabit ? (
-                    <View
-                      style={[
-                        styles.upNextPill,
-                        {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(14, 17, 34, 0.44)'
-                            : 'rgba(255, 250, 245, 0.56)',
-                        },
-                      ]}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          typography.caption,
-                          styles.upNextWhisper,
-                          { color: theme.colors.textPrimary },
-                        ]}
-                      >
-                        {`Up next · ${nextHabit.title} (${nextHabit.durationMinutes}m)`}
-                      </Text>
-                    </View>
-                  ) : null}
                 </View>
               </View>
             ) : null}
@@ -1067,19 +1042,6 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web'
       ? ({ backdropFilter: 'blur(12px)' } as Record<string, string>)
       : {}),
-  },
-  upNextPill: {
-    marginTop: spacing.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: radii.pill,
-    ...(Platform.OS === 'web'
-      ? ({ backdropFilter: 'blur(8px)' } as Record<string, string>)
-      : {}),
-  },
-  upNextWhisper: {
-    textAlign: 'center',
-    opacity: 0.92,
   },
   bloomWrap: {
     marginBottom: spacing.sm,
