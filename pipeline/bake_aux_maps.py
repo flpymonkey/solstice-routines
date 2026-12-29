@@ -32,9 +32,23 @@ PLATES_DIR = PIPELINE_DIR / "plates"
 AUX_MAPS_DIR = PIPELINE_DIR / "aux_maps"
 
 
-def resolve_brand_paths(brand: str | None = None) -> dict[str, Path]:
-    """Resolve pipeline & output directories for a brand (default/solstice or custom brand)."""
+def resolve_brand_paths(brand: str | None = None, pack: str | None = None) -> dict[str, Path]:
+    """Resolve pipeline & output directories for a brand and optional seasonal art pack."""
     slug = (brand or "").strip().lower()
+    pack_slug = (pack or "").strip().lower()
+
+    if pack_slug:
+        brand_slug = slug or "solstice"
+        pack_pipe = PIPELINE_DIR / "brands" / brand_slug / "packs" / pack_slug
+        return {
+            "scenes_json": pack_pipe / "scenes.json",
+            "plates_dir": pack_pipe / "plates",
+            "aux_dir": pack_pipe / "aux_maps",
+            "stills_dir": pack_pipe / "stills",
+            "assets_dir": PROJECT_ROOT / "brands" / brand_slug / "packs" / pack_slug / "scenes",
+            "report_path": pack_pipe / "qa-report.md",
+        }
+
     if not slug or slug == "solstice":
         return {
             "scenes_json": DEFAULT_SCENES_JSON,
@@ -313,18 +327,24 @@ def bake_all(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Bake 2.5D RGB auxiliary maps for Solstice/brand scenes.")
+    parser = argparse.ArgumentParser(description="Bake 2.5D RGB auxiliary maps for Solstice/brand/pack scenes.")
     parser.add_argument(
         "--brand",
         type=str,
         default="",
-        help="Optional brand slug (e.g. 'selah') using pipeline/brands/<brand>/.",
+        help="Optional brand slug (e.g. 'solstice', 'selah').",
+    )
+    parser.add_argument(
+        "--pack",
+        type=str,
+        default="",
+        help="Optional seasonal art pack slug (e.g. 'winter_nordic', 'winter_advent').",
     )
     parser.add_argument(
         "--scenes-json",
         type=Path,
         default=None,
-        help="Path to scenes.json manifest (overrides --brand default).",
+        help="Path to scenes.json manifest (overrides --brand/--pack default).",
     )
     parser.add_argument(
         "--only",
@@ -337,7 +357,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    paths = resolve_brand_paths(args.brand)
+    paths = resolve_brand_paths(args.brand, pack=args.pack)
     scenes_json = args.scenes_json or paths["scenes_json"]
     only = [k.strip() for k in args.only.split(",") if k.strip()] or None
     bake_all(

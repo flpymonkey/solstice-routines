@@ -27,6 +27,7 @@ import {
 } from '../components/art';
 import { AmbientMotes, CrossFadeView } from '../components/motion';
 import { CalmButton, GlassCard, RitualProgressRing } from '../components/ui';
+import { useArtPacks } from '../purchases';
 import { useRoutines } from '../state/RoutineContext';
 import {
   MOTION,
@@ -120,7 +121,8 @@ export function GuidedRitualScreen({
   const { height: viewportHeight } = useWindowDimensions();
   const isCompactHeight = viewportHeight < 700;
   const brand = useBrand();
-  const theme = brand.themes[period];
+  const { effectiveThemes, getEffectiveScene } = useArtPacks();
+  const theme = effectiveThemes[period] ?? brand.themes[period];
   const reducedMotion = useReducedMotion();
   const audio = useSoundEngine();
   const {
@@ -251,8 +253,8 @@ export function GuidedRitualScreen({
   const currentHabit = habits[stepIndex];
   const currentScene = useMemo(() => {
     if (!currentHabit) return null;
-    return brand.scenes[currentHabit.icon] ?? getSceneDescriptor(currentHabit.icon);
-  }, [brand.scenes, currentHabit]);
+    return getEffectiveScene(currentHabit.icon);
+  }, [getEffectiveScene, currentHabit]);
 
   const completedInPeriodCount = useMemo(
     () =>

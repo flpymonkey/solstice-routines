@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "brand": "solstice",
+  "pack": "winter_nordic",
+  "fps": 24,
+  "durationSeconds": 8,
+  "frames": 192,
+  "width": 540,
+  "height": 960,
+  "scenes": [
+    {
+      "key": "water",
+      "period": "morning",
+      "title": "Frosted Window Hearth Mug",
+      "defaultHabitTitle": "Drink a glass of water",
+      "palette": {
+        "shadow": "#3E342C",
+        "mid": "#B6A492",
+        "mist": "#ECE6DE",
+        "light": "#FFF6EA",
+        "sky": "#F2ECE4"
+      },
+      "parallaxAmp": 0.01,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.65, 0.25],
+      "lightColor": [1.0, 0.93, 0.84],
+      "lightIntensity": 0.26,
+      "lightFlicker": 0.05,
+      "particles": {
+        "type": "steam",
+        "count": 18,
+        "color": [0.99, 0.97, 0.94],
+        "speed": 0.2,
+        "opacity": 0.34,
+        "anchorX": 0.34,
+        "anchorY": 0.68
+      },
+      "scrimTop": "rgba(242,236,228,0.18)",
+      "scrimBottom": "rgba(62,52,44,0.28)",
+      "scrimColor": "rgba(236,230,222,0.10)"
+    },
+    {
+      "key": "stretch",
+      "period": "morning",
+      "title": "Nordic Timber Veranda",
+      "defaultHabitTitle": "Gentle wake-up stretch",
+      "palette": {
+        "shadow": "#3D322A",
+        "mid": "#9C846E",
+        "mist": "#EDE3DB",
+        "light": "#FFF4E8",
+        "sky": "#F2E2D8"
+      },
+      "parallaxAmp": 0.011,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.7, 0.32],
+      "lightColor": [1.0, 0.9, 0.78],
+      "lightIntensity": 0.26,
+      "lightFlicker": 0.04,
+      "particles": {
+        "type": "dust",
+        "count": 26,
+        "color": [0.98, 0.97, 0.95],
+        "speed": 0.16,
+        "opacity": 0.36
+      },
+      "scrimTop": "rgba(61,50,42,0.20)",
+      "scrimBottom": "rgba(61,50,42,0.26)",
+      "scrimColor": "rgba(242,226,216,0.10)"
+    },
+    {
+      "key": "breath",
+      "period": "morning",
+      "title": "Snow-Draped Alpine Dawn",
+      "defaultHabitTitle": "Three quiet breaths",
+      "palette": {
+        "shadow": "#34424A",
+        "mid": "#9BA8B0",
+        "mist": "#EBE6E2",
+        "light": "#FFF5EB",
+        "sky": "#EDE8E4"
+      },
+      "parallaxAmp": 0.016,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.5, 0.44],
+      "lightColor": [1.0, 0.91, 0.8],
+      "lightIntensity": 0.28,
+      "lightFlicker": 0.04,
+      "particles": {
+        "type": "dust",
+        "count": 28,
+        "color": [0.98, 0.97, 0.96],
+        "speed": 0.16,
+        "opacity": 0.38
+      },
+      "scrimTop": "rgba(237,232,228,0.16)",
+      "scrimBottom": "rgba(52,66,74,0.24)",
+      "scrimColor": "rgba(235,230,226,0.08)"
+    },
+    {
+      "key": "sun",
+      "period": "morning",
+      "title": "Nordic Stone Hearth",
+      "defaultHabitTitle": "Set one gentle intention",
+      "palette": {
+        "shadow": "#2C221A",
+        "mid": "#8F7C66",
+        "mist": "#CFC2AE",
+        "light": "#F7BC68",
+        "sky": "#BFAEA0"
+      },
+      "parallaxAmp": 0.009,
+      "breezeDir": -1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.88, 0.72],
+      "lightColor": [1.0, 0.72, 0.36],
+      "lightIntensity": 0.42,
+      "lightFlicker": 0.24,
+      "particles": {
+        "type": "dust",
+        "count": 22,
+        "color": [1.0, 0.84, 0.56],
+        "speed": 0.15,
+        "opacity": 0.36
+      },
+      "scrimTop": "rgba(44,34,26,0.20)",
+      "scrimBottom": "rgba(44,34,26,0.30)",
+      "scrimColor": "rgba(207,194,174,0.08)"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import React from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BrandProvider } from './src/brand';
+import { ArtPackProvider, useArtPacks } from './src/purchases';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { MorningShieldProvider } from './src/shield';
 import { RoutineProvider, useRoutines } from './src/state/RoutineContext';
@@ -19,9 +20,14 @@ function AppContent(): React.ReactElement {
 
 function ThemedShell(): React.ReactElement {
   const { activePeriod, setActivePeriod } = useRoutines();
+  const { effectiveThemes } = useArtPacks();
 
   return (
-    <ThemeProvider period={activePeriod} onPeriodChange={setActivePeriod}>
+    <ThemeProvider
+      period={activePeriod}
+      themes={effectiveThemes}
+      onPeriodChange={setActivePeriod}
+    >
       <AppContent />
     </ThemeProvider>
   );
@@ -31,11 +37,13 @@ export default function App(): React.ReactElement {
   return (
     <SafeAreaProvider>
       <BrandProvider>
-        <RoutineProvider>
-          <MorningShieldProvider>
-            <ThemedShell />
-          </MorningShieldProvider>
-        </RoutineProvider>
+        <ArtPackProvider>
+          <RoutineProvider>
+            <MorningShieldProvider>
+              <ThemedShell />
+            </MorningShieldProvider>
+          </RoutineProvider>
+        </ArtPackProvider>
       </BrandProvider>
     </SafeAreaProvider>
   );

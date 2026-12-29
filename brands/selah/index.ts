@@ -5,6 +5,7 @@ import type {
   RoutinePeriod,
 } from '../../src/types/routine';
 import appMeta from './app-meta.json';
+import { SELAH_ALL_SEASONS_PASS, SELAH_ART_PACKS } from './packs';
 import { getBrandSceneMedia } from './sceneMedia';
 import { SELAH_ICON_KEYS, SELAH_SCENES } from './scenes';
 import { SELAH_THEMES } from './themes';
@@ -408,6 +409,8 @@ export const brandConfig: BrandConfig = {
   },
   scenes: SELAH_SCENES,
   getSceneMedia: getBrandSceneMedia,
+  artPacks: SELAH_ART_PACKS,
+  allSeasonsPass: SELAH_ALL_SEASONS_PASS,
   createDefaultRoutines: createSelahDefaultRoutines,
   habitTemplates: SELAH_HABIT_TEMPLATES,
   getDailyVerse: getSelahDailyVerse,

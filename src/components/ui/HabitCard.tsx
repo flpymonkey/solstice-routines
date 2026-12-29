@@ -14,6 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useBrand } from '../../brand';
+import { useArtPacks } from '../../purchases';
 import { useTheme } from '../../theme/ThemeContext';
 import {
   MOTION,
@@ -167,9 +168,13 @@ export function HabitCard({
   style,
 }: HabitCardProps): React.ReactElement {
   const brand = useBrand();
+  const { getEffectiveSceneMedia } = useArtPacks();
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
-  const sceneMedia = useMemo(() => brand.getSceneMedia(icon), [brand, icon]);
+  const sceneMedia = useMemo(
+    () => getEffectiveSceneMedia(icon),
+    [getEffectiveSceneMedia, icon]
+  );
 
   const cardScale = useRef(new Animated.Value(1)).current;
   const cardLift = useRef(new Animated.Value(0)).current;

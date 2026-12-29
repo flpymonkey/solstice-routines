@@ -28,6 +28,7 @@ import {
   HabitCard,
   TimePeriodTabs,
 } from '../components/ui';
+import { useArtPacks } from '../purchases';
 import { useRoutines } from '../state/RoutineContext';
 import {
   MOTION,
@@ -334,13 +335,15 @@ export function CustomizeRoutineModal({
     [routine.habits]
   );
 
+  const { getEffectiveScene, getEffectiveSceneMedia } = useArtPacks();
+
   const selectedScene = useMemo(
-    () => brand.scenes[habitIcon] ?? getSceneDescriptor(habitIcon),
-    [brand.scenes, habitIcon]
+    () => getEffectiveScene(habitIcon),
+    [getEffectiveScene, habitIcon]
   );
   const selectedSceneMedia = useMemo(
-    () => brand.getSceneMedia(habitIcon),
-    [brand, habitIcon]
+    () => getEffectiveSceneMedia(habitIcon),
+    [getEffectiveSceneMedia, habitIcon]
   );
 
   const quickPickVerses = useMemo(

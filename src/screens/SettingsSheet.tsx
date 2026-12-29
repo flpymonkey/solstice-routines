@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -15,6 +16,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { soundEngine } from '../audio';
 import { useBrand } from '../brand';
 import { CalmButton, CalmSwitch, GlassCard } from '../components/ui';
+import { useArtPacks } from '../purchases';
 import {
   formatClockLabel,
   formatSelectionSummary,
@@ -31,6 +33,7 @@ import {
   useReducedMotion,
   useTheme,
 } from '../theme';
+import { ArtPackGallerySheet } from './ArtPackGallerySheet';
 
 export interface SettingsSheetProps {
   visible: boolean;
@@ -100,6 +103,20 @@ function ShieldLockGlyph({ color }: { color: string }): React.ReactElement {
   );
 }
 
+function ChevronRightGlyph({ color }: { color: string }): React.ReactElement {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 18 18" fill="none">
+      <Path
+        d="M6.8 4.4L11.4 9L6.8 13.6"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 function StatusDot({ color }: { color: string }): React.ReactElement {
   return (
     <Svg width={8} height={8} viewBox="0 0 8 8">
@@ -118,6 +135,13 @@ export function SettingsSheet({
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const isWideViewport = width >= 600;
+
+  const [galleryVisible, setGalleryVisible] = useState<boolean>(false);
+
+  const { activePack, getPackPreviewMedia } = useArtPacks();
+  const activeThumbKey =
+    activePack.featuredSceneKeys[0] ?? brand.iconKeys[0] ?? 'sun';
+  const activeThumbMedia = getPackPreviewMedia(activePack.id, activeThumbKey);
 
   const {
     isNativeSupported,
@@ -266,7 +290,7 @@ export function SettingsSheet({
             {
               backgroundColor: theme.colors.bgCanvas,
               borderColor: theme.colors.borderSubtle,
-              maxHeight: Math.round(height * (isWideViewport ? 0.84 : 0.88)),
+              maxHeight: Math.round(height * (isWideViewport ? 0.86 : 0.88)),
               paddingBottom: isWideViewport
                 ? spacing.lg
                 : Math.max(spacing.lg, insets.bottom + 12),
@@ -331,6 +355,70 @@ export function SettingsSheet({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
+            {/* Seasonal Art Packs Entry Card */}
+            <Pressable
+              onPress={() => {
+                void soundEngine.playSfx('tap_wood');
+                setGalleryVisible(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Browse seasonal art packs"
+              style={({ pressed }) => [
+                {
+                  opacity: pressed ? 0.92 : 1,
+                  transform: [{ scale: pressed ? 0.99 : 1 }],
+                },
+              ]}
+            >
+              <GlassCard style={styles.artPackRowCard}>
+                <View
+                  style={[
+                    styles.artPackThumb,
+                    {
+                      backgroundColor: activePack.paletteSwatches[0],
+                      borderColor: theme.colors.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Image
+                    source={activeThumbMedia.posterSource}
+                    resizeMode="cover"
+                    style={styles.artPackThumbImage}
+                  />
+                </View>
+
+                <View style={styles.artPackCopy}>
+                  <Text
+                    style={[
+                      styles.artPackEyebrow,
+                      { color: theme.colors.accentPrimary },
+                    ]}
+                  >
+                    ATMOSPHERE & ART PACKS
+                  </Text>
+                  <Text
+                    style={[
+                      typography.titleMedium,
+                      { color: theme.colors.textPrimary, marginTop: 2 },
+                    ]}
+                  >
+                    {activePack.title}
+                  </Text>
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: theme.colors.textSecondary, marginTop: 2 },
+                    ]}
+                  >
+                    Explore seasonal living paintings
+                  </Text>
+                </View>
+
+                <ChevronRightGlyph color={theme.colors.textMuted} />
+              </GlassCard>
+            </Pressable>
+
+            {/* Morning App Lock (iOS Screen Time) Card */}
             <GlassCard style={styles.sectionCard}>
               <View style={styles.toggleRow}>
                 <View
@@ -432,7 +520,6 @@ export function SettingsSheet({
 
               {settings.enabled ? (
                 <View style={styles.controlsStack}>
-                  {/* Native iOS Screen Time controls */}
                   {isNativeSupported ? (
                     <>
                       {authState !== 'approved' ? (
@@ -497,7 +584,6 @@ export function SettingsSheet({
                     </View>
                   )}
 
-                  {/* Daily Morning Lock Start Time */}
                   <View style={styles.timeSection}>
                     <Text
                       style={[
@@ -563,7 +649,6 @@ export function SettingsSheet({
                     </Text>
                   </View>
 
-                  {/* Safety hatch when actively locked on iOS */}
                   {isNativeSupported && isCurrentlyLocked ? (
                     <Pressable
                       onPress={() => {
@@ -630,6 +715,11 @@ export function SettingsSheet({
           </ScrollView>
         </Animated.View>
       </View>
+
+      <ArtPackGallerySheet
+        visible={galleryVisible}
+        onClose={() => setGalleryVisible(false)}
+      />
     </Modal>
   );
 }
@@ -689,6 +779,31 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: spacing.md,
     gap: spacing.md,
+  },
+  artPackRowCard: {
+    padding: spacing.md + 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  artPackThumb: {
+    width: 48,
+    height: 60,
+    borderRadius: radii.sm,
+    overflow: 'hidden',
+    borderWidth: 1,
+  },
+  artPackThumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  artPackCopy: {
+    flex: 1,
+  },
+  artPackEyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.9,
   },
   sectionCard: {
     padding: spacing.cardPadding,

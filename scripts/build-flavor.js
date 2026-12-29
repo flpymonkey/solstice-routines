@@ -34,7 +34,7 @@ execFileSync(
   }
 );
 
-// Replace copied public/scenes with strictly the active brand's scenes so
+// Replace copied public/scenes with strictly the active brand's core scenes so
 // no skin ships another brand's media files.
 const scenesTs = fs.readFileSync(path.join(brandDir, 'scenes.ts'), 'utf8');
 const keyMatches = [...scenesTs.matchAll(/webVideoUri:\s*'\/scenes\/([a-z0-9_-]+)\.mp4'/g)];
@@ -65,6 +65,30 @@ for (const key of requiredKeys) {
   }
 }
 
+// Copy any rendered seasonal art packs belonging strictly to this flavor.
+const packsRoot = path.join(brandDir, 'packs');
+let copiedPackSummary = [];
+if (fs.existsSync(packsRoot)) {
+  for (const entry of fs.readdirSync(packsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const packId = entry.name;
+    const packScenesDir = path.join(packsRoot, packId, 'scenes');
+    if (!fs.existsSync(packScenesDir)) continue;
+    const destPackDir = path.join(outScenesDir, 'packs', packId);
+    fs.mkdirSync(destPackDir, { recursive: true });
+    let count = 0;
+    for (const file of fs.readdirSync(packScenesDir)) {
+      if (file.endsWith('.mp4') || file.endsWith('.webp')) {
+        fs.copyFileSync(path.join(packScenesDir, file), path.join(destPackDir, file));
+        if (file.endsWith('.mp4')) count += 1;
+      }
+    }
+    if (count > 0) {
+      copiedPackSummary.push(`${packId}(${count})`);
+    }
+  }
+}
+
 fs.writeFileSync(
   path.join(outDir, 'brand-meta.json'),
   JSON.stringify(meta, null, 2) + '\n',
@@ -72,5 +96,8 @@ fs.writeFileSync(
 );
 
 console.log(
-  `Built "${meta.name}" cleanly with ${requiredKeys.length} scenes (${requiredKeys.join(', ')}).`
+  `Built "${meta.name}" cleanly with ${requiredKeys.length} core scenes` +
+    (copiedPackSummary.length > 0
+      ? ` + seasonal packs: ${copiedPackSummary.join(', ')}.`
+      : '.')
 );

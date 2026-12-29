@@ -6,6 +6,7 @@ import {
 } from '../../src/data/defaultRoutines';
 import { THEMES } from '../../src/theme/tokens';
 import appMeta from './app-meta.json';
+import { SOLSTICE_ALL_SEASONS_PASS, SOLSTICE_ART_PACKS } from './packs';
 import { getBrandSceneMedia } from './sceneMedia';
 import { SOLSTICE_ICON_KEYS, SOLSTICE_SCENES } from './scenes';
 
@@ -124,6 +125,8 @@ export const brandConfig: BrandConfig = {
   },
   scenes: SOLSTICE_SCENES,
   getSceneMedia: getBrandSceneMedia,
+  artPacks: SOLSTICE_ART_PACKS,
+  allSeasonsPass: SOLSTICE_ALL_SEASONS_PASS,
   createDefaultRoutines,
   habitTemplates: HABIT_TEMPLATES,
 };

@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "brand": "selah",
+  "pack": "winter_advent",
+  "fps": 24,
+  "durationSeconds": 8,
+  "frames": 192,
+  "width": 540,
+  "height": 960,
+  "scenes": [
+    {
+      "key": "prayer",
+      "period": "morning",
+      "title": "Snowlit Chapel Lantern",
+      "defaultHabitTitle": "Morning prayer & stillness",
+      "palette": {
+        "shadow": "#3C3227",
+        "mid": "#A8977E",
+        "mist": "#EAE3D8",
+        "light": "#FFE7B4",
+        "sky": "#F0E9DE"
+      },
+      "parallaxAmp": 0.012,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.5, 0.28],
+      "lightColor": [1.0, 0.85, 0.56],
+      "lightIntensity": 0.34,
+      "lightFlicker": 0.1,
+      "particles": {
+        "type": "dust",
+        "count": 24,
+        "color": [0.98, 0.96, 0.92],
+        "speed": 0.16,
+        "opacity": 0.34
+      },
+      "scrimTop": "rgba(60,50,39,0.18)",
+      "scrimBottom": "rgba(60,50,39,0.26)",
+      "scrimColor": "rgba(234,227,216,0.08)"
+    },
+    {
+      "key": "scripture",
+      "period": "morning",
+      "title": "Advent Candle & Scripture",
+      "defaultHabitTitle": "Read & dwell in Scripture",
+      "palette": {
+        "shadow": "#2B241C",
+        "mid": "#857766",
+        "mist": "#D8D2C6",
+        "light": "#FFD98E",
+        "sky": "#E7E2D8"
+      },
+      "parallaxAmp": 0.009,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.72, 0.59],
+      "lightColor": [1.0, 0.78, 0.44],
+      "lightIntensity": 0.38,
+      "lightFlicker": 0.22,
+      "particles": {
+        "type": "dust",
+        "count": 20,
+        "color": [1.0, 0.91, 0.72],
+        "speed": 0.14,
+        "opacity": 0.32
+      },
+      "scrimTop": "rgba(43,36,28,0.20)",
+      "scrimBottom": "rgba(43,36,28,0.30)",
+      "scrimColor": "rgba(216,210,198,0.08)"
+    },
+    {
+      "key": "breath",
+      "period": "morning",
+      "title": "Morning Star Over Olive Hills",
+      "defaultHabitTitle": "Three quiet breaths",
+      "palette": {
+        "shadow": "#2F342A",
+        "mid": "#8C9594",
+        "mist": "#DCD8CC",
+        "light": "#FFF4D6",
+        "sky": "#AAB6BE"
+      },
+      "parallaxAmp": 0.015,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.31, 0.18],
+      "lightColor": [1.0, 0.95, 0.82],
+      "lightIntensity": 0.32,
+      "lightFlicker": 0.08,
+      "particles": {
+        "type": "dust",
+        "count": 22,
+        "color": [0.98, 0.96, 0.9],
+        "speed": 0.14,
+        "opacity": 0.32
+      },
+      "scrimTop": "rgba(47,52,42,0.16)",
+      "scrimBottom": "rgba(47,52,42,0.26)",
+      "scrimColor": "rgba(220,216,204,0.08)"
+    },
+    {
+      "key": "sun",
+      "period": "morning",
+      "title": "Advent Hearth & Cross",
+      "defaultHabitTitle": "Set one gentle intention",
+      "palette": {
+        "shadow": "#27201A",
+        "mid": "#7B6E5E",
+        "mist": "#B8AE9E",
+        "light": "#F8C36E",
+        "sky": "#9E9486"
+      },
+      "parallaxAmp": 0.009,
+      "breezeDir": -1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.6, 0.63],
+      "lightColor": [1.0, 0.76, 0.4],
+      "lightIntensity": 0.4,
+      "lightFlicker": 0.22,
+      "particles": {
+        "type": "dust",
+        "count": 20,
+        "color": [1.0, 0.88, 0.64],
+        "speed": 0.14,
+        "opacity": 0.32
+      },
+      "scrimTop": "rgba(39,32,26,0.22)",
+      "scrimBottom": "rgba(39,32,26,0.32)",
+      "scrimColor": "rgba(184,174,158,0.08)"
+    }
+  ]
+}

@@ -486,7 +486,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--brand",
         type=str,
         default="",
-        help="Optional brand slug (e.g. 'selah') auditing brands/<brand>/scenes/.",
+        help="Optional brand slug (e.g. 'solstice', 'selah').",
+    )
+    parser.add_argument(
+        "--pack",
+        type=str,
+        default="",
+        help="Optional seasonal art pack slug (e.g. 'winter_nordic', 'winter_advent').",
     )
     parser.add_argument("--scenes-json", type=Path, default=None)
     parser.add_argument("--only", type=str, default="", help="Comma-separated scene keys to audit.")
@@ -498,7 +504,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    paths = resolve_brand_paths(args.brand)
+    paths = resolve_brand_paths(args.brand, pack=args.pack)
     scenes_json = args.scenes_json or paths["scenes_json"]
     report_path = args.report or paths["report_path"]
     only = [k.strip() for k in args.only.split(",") if k.strip()] or None

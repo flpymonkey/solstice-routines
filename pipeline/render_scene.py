@@ -270,9 +270,11 @@ class ParticleLayer:
             self.alpha_scale = rng.uniform(0.30, 0.72, size=n).astype(np.float32)
 
         elif self.ptype == "steam":
-            # Gentle rising curls anchored over the lower-center / slightly right teacup focal area
-            self.x0 = np.clip(rng.normal(0.54, 0.09, size=n), 0.30, 0.78).astype(np.float32) * width
-            self.y0 = rng.uniform(0.66, 0.80, size=n).astype(np.float32) * height
+            # Gentle rising curls anchored over the vessel rim (configurable via anchorX/anchorY)
+            ax = float(np.clip(cfg.get("anchorX", 0.54), 0.12, 0.88))
+            ay = float(np.clip(cfg.get("anchorY", 0.73), 0.35, 0.90))
+            self.x0 = np.clip(rng.normal(ax, 0.065, size=n), max(0.08, ax - 0.16), min(0.92, ax + 0.16)).astype(np.float32) * width
+            self.y0 = rng.uniform(max(0.25, ay - 0.06), min(0.94, ay + 0.06), size=n).astype(np.float32) * height
             self.radius = rng.uniform(14.0, 28.0, size=n).astype(np.float32)
             self.rise_y = rng.uniform(105.0, 195.0, size=n).astype(np.float32) * max(self.speed * 2.5, 0.55)
             self.drift_x = rng.uniform(18.0, 44.0, size=n).astype(np.float32)
@@ -705,13 +707,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--brand",
         type=str,
         default="",
-        help="Optional brand slug (e.g. 'selah') using pipeline/brands/<brand>/ -> brands/<brand>/scenes/.",
+        help="Optional brand slug (e.g. 'solstice', 'selah').",
+    )
+    parser.add_argument(
+        "--pack",
+        type=str,
+        default="",
+        help="Optional seasonal art pack slug (e.g. 'winter_nordic', 'winter_advent').",
     )
     parser.add_argument(
         "--scenes-json",
         type=Path,
         default=None,
-        help="Path to scenes.json manifest (overrides --brand default).",
+        help="Path to scenes.json manifest (overrides --brand/--pack default).",
     )
     parser.add_argument(
         "--only",
@@ -730,7 +738,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    paths = resolve_brand_paths(args.brand)
+    paths = resolve_brand_paths(args.brand, pack=args.pack)
     scenes_json = args.scenes_json or paths["scenes_json"]
     config = load_scenes_config(scenes_json)
     selected = {k.strip() for k in args.only.split(",") if k.strip()} or None

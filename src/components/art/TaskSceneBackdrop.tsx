@@ -15,9 +15,9 @@ import {
   USE_NATIVE_DRIVER,
   useReducedMotion,
 } from '../../theme/motion';
+import { useArtPacks } from '../../purchases';
 import { getTheme, type TimePeriod } from '../../theme/tokens';
 import type { HabitIconKey } from './HabitIcon';
-import { getSceneMedia } from './sceneRegistry';
 
 export type ScrimStrength = 'light' | 'medium' | 'strong';
 
@@ -164,18 +164,19 @@ export function TaskSceneBackdrop({
 }: TaskSceneBackdropProps): React.ReactElement {
   const theme = getTheme(period);
   const reducedMotion = useReducedMotion();
+  const { activePackId, getEffectiveSceneMedia } = useArtPacks();
 
   const [previousKey, setPreviousKey] = useState<HabitIconKey | null>(null);
   const [videoFailedKey, setVideoFailedKey] = useState<HabitIconKey | null>(null);
   const currentKeyRef = useRef<HabitIconKey>(sceneKey);
   const fadeOpacity = useRef(new Animated.Value(1)).current;
 
-  // Clear transient playback failure whenever the backdrop reactivates or changes scene
+  // Clear transient playback failure whenever the backdrop reactivates, changes scene, or switches art pack
   useEffect(() => {
     if (active) {
       setVideoFailedKey(null);
     }
-  }, [active, sceneKey]);
+  }, [active, sceneKey, activePackId]);
 
   useEffect(() => {
     if (currentKeyRef.current === sceneKey) {
@@ -205,10 +206,13 @@ export function TaskSceneBackdrop({
     };
   }, [sceneKey, reducedMotion, fadeOpacity]);
 
-  const currentMedia = useMemo(() => getSceneMedia(sceneKey), [sceneKey]);
+  const currentMedia = useMemo(
+    () => getEffectiveSceneMedia(sceneKey),
+    [getEffectiveSceneMedia, sceneKey]
+  );
   const previousMedia = useMemo(
-    () => (previousKey ? getSceneMedia(previousKey) : null),
-    [previousKey]
+    () => (previousKey ? getEffectiveSceneMedia(previousKey) : null),
+    [getEffectiveSceneMedia, previousKey]
   );
 
   const shouldRenderVideo =

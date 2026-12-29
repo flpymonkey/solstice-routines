@@ -61,13 +61,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--brand",
         type=str,
         default="",
-        help="Optional brand slug (e.g. 'selah') using pipeline/brands/<brand>/ -> brands/<brand>/scenes/.",
+        help="Optional brand slug (e.g. 'solstice', 'selah').",
+    )
+    parser.add_argument(
+        "--pack",
+        type=str,
+        default="",
+        help="Optional seasonal art pack slug (e.g. 'winter_nordic', 'winter_advent').",
     )
     parser.add_argument(
         "--scenes-json",
         type=Path,
         default=None,
-        help="Path to scenes.json manifest (overrides --brand default).",
+        help="Path to scenes.json manifest (overrides --brand/--pack default).",
     )
     parser.add_argument(
         "--only",
@@ -110,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     t_start = time.perf_counter()
 
-    paths = resolve_brand_paths(args.brand)
+    paths = resolve_brand_paths(args.brand, pack=args.pack)
     scenes_json = args.scenes_json or paths["scenes_json"]
     report_path = args.report or paths["report_path"]
     plates_dir = paths["plates_dir"]
@@ -118,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     assets_dir = paths["assets_dir"]
     stills_dir = paths["stills_dir"]
     brand_label = args.brand.strip().lower() or "solstice"
+    if args.pack.strip():
+        brand_label = f"{brand_label}/{args.pack.strip().lower()}"
 
     config = load_scenes_config(scenes_json)
     all_scenes = config["scenes"]

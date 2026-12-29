@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
-import type { CircadianTheme, TimePeriod } from '../theme/tokens';
+import type { CircadianPalette, CircadianTheme, TimePeriod } from '../theme/tokens';
 import type {
   AmbientSoundKey,
   HabitIconKey,
@@ -9,6 +9,40 @@ import type {
   RoutinePeriod,
   ScripturePassage,
 } from '../types/routine';
+
+export type ArtPackSeason = 'core' | 'spring' | 'summer' | 'autumn' | 'winter';
+
+export interface ArtPackDefinition {
+  id: string;
+  season: ArtPackSeason;
+  title: string;
+  subtitle: string;
+  description: string;
+  tier: 'free' | 'paid';
+  available: boolean;
+  priceLabel: string;
+  iapProductId?: string;
+  /** Preview swatch hex colors used in the gallery postcard when artwork is upcoming */
+  paletteSwatches: readonly [string, string, string];
+  /** Ordered scene keys showcased in the gallery preview strip */
+  featuredSceneKeys: readonly HabitIconKey[];
+  /** Scene descriptors overriding core scenes for this pack */
+  scenes: Partial<Record<HabitIconKey, BrandSceneDescriptor>>;
+  /** Platform-specific media resolver for this pack's scenes (returns null to fall back to core) */
+  getSceneMedia?: (key: HabitIconKey) => BrandSceneMediaAsset | null;
+  /** Optional subtle circadian palette overrides harmonizing UI with the season */
+  themeOverrides?: Partial<Record<TimePeriod, Partial<CircadianPalette>>>;
+  /** Optional matching alternate iOS Home Screen icon key */
+  alternateIconLabel?: string;
+}
+
+export interface AllSeasonsPassOffer {
+  id: string;
+  title: string;
+  subtitle: string;
+  priceLabel: string;
+  iapProductId: string;
+}
 
 export interface BrandAppMeta {
   id: string;
@@ -115,6 +149,8 @@ export interface BrandConfig {
   iconLabels: Partial<Record<HabitIconKey, string>>;
   scenes: Partial<Record<HabitIconKey, BrandSceneDescriptor>>;
   getSceneMedia: (key: HabitIconKey) => BrandSceneMediaAsset;
+  artPacks: readonly ArtPackDefinition[];
+  allSeasonsPass: AllSeasonsPassOffer;
   createDefaultRoutines: () => Record<RoutinePeriod, RoutineConfig>;
   habitTemplates: readonly HabitTemplate[];
   getDailyVerse?: (dateKey: string, period: RoutinePeriod) => ScripturePassage | null;
