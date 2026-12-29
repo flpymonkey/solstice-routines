@@ -2,9 +2,36 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 
-const distDir = path.join(__dirname, 'dist');
+const flavorEnv = (process.env.APP_FLAVOR || '').trim().toLowerCase();
+const distDir = process.env.DIST_DIR
+  ? path.resolve(__dirname, process.env.DIST_DIR)
+  : flavorEnv && fs.existsSync(path.join(__dirname, 'dist', flavorEnv, 'index.html'))
+    ? path.join(__dirname, 'dist', flavorEnv)
+    : path.join(__dirname, 'dist');
+
 const port = Number(process.env.PORT) || 8080;
 const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
+
+const DEFAULT_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FDE8D7"/><stop offset="100%" stop-color="#E99A73"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#g)"/><circle cx="32" cy="34" r="14" fill="#FFF7EC"/><path d="M0 44 Q20 34 40 42 T64 40 L64 64 L0 64 Z" fill="#B94E35"/></svg>`;
+
+function loadBrandMeta() {
+  try {
+    const metaFile = path.join(distDir, 'brand-meta.json');
+    if (fs.existsSync(metaFile)) {
+      return JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+    }
+  } catch {
+    // Fall back cleanly if brand-meta.json is absent.
+  }
+  return {
+    id: flavorEnv || 'solstice',
+    name: 'Solstice',
+    faviconSvg: DEFAULT_FAVICON_SVG,
+  };
+}
+
+const brandMeta = loadBrandMeta();
+const FAVICON_SVG = brandMeta.faviconSvg || DEFAULT_FAVICON_SVG;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -26,8 +53,6 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
 };
-
-const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FDE8D7"/><stop offset="100%" stop-color="#E99A73"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#g)"/><circle cx="32" cy="34" r="14" fill="#FFF7EC"/><path d="M0 44 Q20 34 40 42 T64 40 L64 64 L0 64 Z" fill="#B94E35"/></svg>`;
 
 function sendFile(req, res, filePath, isHead) {
   const ext = path.extname(filePath).toLowerCase();
@@ -117,7 +142,11 @@ const server = http.createServer((req, res) => {
   const isHead = method === 'HEAD';
 
   if (pathname === '/health') {
-    const body = JSON.stringify({ ok: true });
+    const body = JSON.stringify({
+      ok: true,
+      app: brandMeta.id,
+      name: brandMeta.name,
+    });
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Length': Buffer.byteLength(body),
@@ -155,7 +184,7 @@ const server = http.createServer((req, res) => {
   if (!fs.existsSync(indexPath)) {
     const body = JSON.stringify({
       ok: false,
-      error: 'Web bundle not found. Run npm run build first.',
+      error: 'Web bundle not found. Run npm run build:solstice or npm run build:selah first.',
     });
     res.writeHead(503, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -169,5 +198,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Solstice web server listening at http://localhost:${port}`);
+  console.log(`${brandMeta.name} web server listening at http://localhost:${port} (${distDir})`);
 });

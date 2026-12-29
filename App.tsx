@@ -1,11 +1,12 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BrandProvider } from './src/brand';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { RoutineProvider, useRoutines } from './src/state/RoutineContext';
 import { ThemeProvider, useTheme } from './src/theme';
 
-function SolsticeContent(): React.ReactElement {
+function AppContent(): React.ReactElement {
   const { theme } = useTheme();
   return (
     <>
@@ -20,7 +21,7 @@ function ThemedShell(): React.ReactElement {
 
   return (
     <ThemeProvider period={activePeriod} onPeriodChange={setActivePeriod}>
-      <SolsticeContent />
+      <AppContent />
     </ThemeProvider>
   );
 }
@@ -28,9 +29,11 @@ function ThemedShell(): React.ReactElement {
 export default function App(): React.ReactElement {
   return (
     <SafeAreaProvider>
-      <RoutineProvider>
-        <ThemedShell />
-      </RoutineProvider>
+      <BrandProvider>
+        <RoutineProvider>
+          <ThemedShell />
+        </RoutineProvider>
+      </BrandProvider>
     </SafeAreaProvider>
   );
 }

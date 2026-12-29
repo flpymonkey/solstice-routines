@@ -27,31 +27,47 @@ if str(PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(PIPELINE_DIR))
 
 from bake_aux_maps import (  # noqa: E402
-    DEFAULT_SCENES_JSON,
     PROJECT_ROOT,
     bake_scene_aux,
     load_scenes_config,
+    resolve_brand_paths,
 )
-from qa_gate import DEFAULT_REPORT_PATH, run_qa_gate  # noqa: E402
+from qa_gate import run_qa_gate  # noqa: E402
 from render_scene import render_single_scene  # noqa: E402
 
 
-def _render_worker(task: tuple[dict[str, Any], dict[str, Any], int]) -> dict[str, Any]:
+def _render_worker(
+    task: tuple[dict[str, Any], dict[str, Any], int, Path, Path, Path, Path],
+) -> dict[str, Any]:
     """Top-level picklable worker for ProcessPoolExecutor."""
-    scene, config, crf = task
-    return render_single_scene(scene, config, crf=crf)
+    scene, config, crf, plates_dir, aux_dir, out_dir, stills_dir = task
+    return render_single_scene(
+        scene,
+        config,
+        crf=crf,
+        plates_dir=plates_dir,
+        aux_dir=aux_dir,
+        out_dir=out_dir,
+        stills_root=stills_dir,
+    )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     default_workers = min(4, max(1, os.cpu_count() or 1))
     parser = argparse.ArgumentParser(
-        description="Build Solstice 2.5D painterly scene assets (bake -> render -> QA)."
+        description="Build 2.5D painterly scene assets (bake -> render -> QA) for Solstice or a brand skin."
+    )
+    parser.add_argument(
+        "--brand",
+        type=str,
+        default="",
+        help="Optional brand slug (e.g. 'selah') using pipeline/brands/<brand>/ -> brands/<brand>/scenes/.",
     )
     parser.add_argument(
         "--scenes-json",
         type=Path,
-        default=DEFAULT_SCENES_JSON,
-        help="Path to scenes.json manifest.",
+        default=None,
+        help="Path to scenes.json manifest (overrides --brand default).",
     )
     parser.add_argument(
         "--only",
@@ -74,7 +90,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--skip-bake",
         action="store_true",
-        help="Skip auxiliary map baking (reuse existing pipeline/aux_maps/*_aux.png).",
+        help="Skip auxiliary map baking (reuse existing aux_maps/*_aux.png).",
     )
     parser.add_argument(
         "--skip-qa",
@@ -84,8 +100,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--report",
         type=Path,
-        default=DEFAULT_REPORT_PATH,
-        help="Destination path for Markdown QA report.",
+        default=None,
+        help="Destination path for Markdown QA report (overrides --brand default).",
     )
     return parser.parse_args(argv)
 
@@ -94,7 +110,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     t_start = time.perf_counter()
 
-    config = load_scenes_config(args.scenes_json)
+    paths = resolve_brand_paths(args.brand)
+    scenes_json = args.scenes_json or paths["scenes_json"]
+    report_path = args.report or paths["report_path"]
+    plates_dir = paths["plates_dir"]
+    aux_dir = paths["aux_dir"]
+    assets_dir = paths["assets_dir"]
+    stills_dir = paths["stills_dir"]
+    brand_label = args.brand.strip().lower() or "solstice"
+
+    config = load_scenes_config(scenes_json)
     all_scenes = config["scenes"]
     only_list = [k.strip() for k in args.only.split(",") if k.strip()]
 
@@ -117,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     workers = max(1, min(int(args.workers), len(scenes)))
 
     print(
-        f"[build] Solstice 2.5D Pipeline — {len(scenes)} scene(s) | "
+        f"[build] 2.5D Pipeline ({brand_label}) — {len(scenes)} scene(s) | "
         f"{width}x{height} @ {config['fps']}fps ({config['frames']}f) | workers={workers}"
     )
 
@@ -126,7 +151,13 @@ def main(argv: list[str] | None = None) -> int:
         t_bake = time.perf_counter()
         print("\n[1/3] Baking RGB auxiliary maps...")
         for scene in scenes:
-            out_aux = bake_scene_aux(scene, width=width, height=height)
+            out_aux = bake_scene_aux(
+                scene,
+                width=width,
+                height=height,
+                plates_dir=plates_dir,
+                aux_dir=aux_dir,
+            )
             print(f"  [aux] {scene['key']:<18} -> {out_aux.relative_to(PROJECT_ROOT)}")
         print(f"[1/3] Baked {len(scenes)} aux map(s) in {time.perf_counter() - t_bake:.2f}s")
     else:
@@ -135,7 +166,10 @@ def main(argv: list[str] | None = None) -> int:
     # Step 2: Render 2.5D painterly loops in parallel
     t_render = time.perf_counter()
     print(f"\n[2/3] Rendering {len(scenes)} scene(s) with {workers} worker(s) (CRF {args.crf})...")
-    tasks = [(scene, config, args.crf) for scene in scenes]
+    tasks = [
+        (scene, config, args.crf, plates_dir, aux_dir, assets_dir, stills_dir)
+        for scene in scenes
+    ]
     results_by_key: dict[str, dict[str, Any]] = {}
 
     if workers == 1:
@@ -173,9 +207,10 @@ def main(argv: list[str] | None = None) -> int:
 
     print("\n[3/3] Running automated reels-motion-reviewer QA gate...")
     passed_all, _ = run_qa_gate(
-        scenes_json=args.scenes_json,
+        scenes_json=scenes_json,
         only_keys=[s["key"] for s in scenes],
-        report_path=args.report,
+        report_path=report_path,
+        assets_dir=assets_dir,
     )
     print(f"\n[build] Pipeline finished in {time.perf_counter() - t_start:.2f}s")
     return 0 if passed_all else 1

@@ -1,0 +1,111 @@
+import type { BrandConfig } from '../../src/brand/types';
+import {
+  HABIT_TEMPLATES,
+  MOOD_OPTIONS,
+  createDefaultRoutines,
+} from '../../src/data/defaultRoutines';
+import { THEMES } from '../../src/theme/tokens';
+import appMeta from './app-meta.json';
+import { getBrandSceneMedia } from './sceneMedia';
+import { SOLSTICE_ICON_KEYS, SOLSTICE_SCENES } from './scenes';
+
+export const brandConfig: BrandConfig = {
+  meta: appMeta,
+  features: {
+    scripture: false,
+    dailyAnchorVerse: false,
+  },
+  themes: THEMES,
+  copy: {
+    periodLabels: {
+      morning: 'Morning',
+      afternoon: 'Afternoon',
+      evening: 'Evening',
+    },
+    periodGreetings: {
+      morning: 'Your morning begins softly',
+      afternoon: 'A quiet midday reset',
+      evening: 'Let the day soften',
+    },
+    periodCtaLabels: {
+      morning: {
+        begin: 'Begin Ritual',
+        continue: 'Continue Ritual',
+        replay: 'Replay Ritual',
+      },
+      afternoon: {
+        begin: 'Begin Reset',
+        continue: 'Continue Reset',
+        replay: 'Replay Reset',
+      },
+      evening: {
+        begin: 'Begin Unwind',
+        continue: 'Continue Unwind',
+        replay: 'Replay Unwind',
+      },
+    },
+    celebrationHeadlines: {
+      morning: 'Your morning is set in light',
+      afternoon: 'Your afternoon feels steady',
+      evening: 'Your evening is gently closed',
+    },
+    celebrationSubtitles: {
+      morning: 'You began the day with calm clarity and unhurried presence.',
+      afternoon: 'Your pace is restored — carry this quiet steadiness forward.',
+      evening: 'The day is softly set down. Rest deeply tonight.',
+    },
+    partialCelebrationHeadline: 'A gentle pause well taken',
+    partialCelebrationSubtitle:
+      'Every small step counts. Come back to the rest whenever you feel ready.',
+    emptyRoutineSummary: 'Shape your own calm ritual',
+    emptyRoutineAction: 'Add Steps',
+    stepsNounSingular: 'step',
+    stepsNounPlural: 'steps',
+    customizeButton: 'Customize',
+    customizeSheetTitle: 'Customize Routine',
+    customizeSheetSubtitle: 'Shape steps, pacing, and gentle cues',
+    rhythmButton: 'Rhythm',
+    rhythmSheetTitle: 'Your Rhythm',
+    rhythmSheetSubtitle: 'Quiet consistency, day by day',
+    soundButton: 'Sound',
+    reflectionLabel: 'Evening note (optional)',
+    reflectionPlaceholder: 'One quiet thought or gratitude from today...',
+    moodPrompt: 'How does your mind feel now?',
+    completeStepCta: 'Complete Step',
+    completeFinalStepCta: 'Finish Ritual',
+    skipStepCta: 'Skip gently',
+    saveReflectionCta: 'Save & Close',
+    returnHomeCta: 'Return to Today',
+    syncSignInPrompt: 'Sign in with Google to save across devices',
+    ambientChoices: [
+      { key: 'morning', label: 'Morning Dawn' },
+      { key: 'afternoon', label: 'Afternoon Meadow' },
+      { key: 'evening', label: 'Evening Twilight' },
+      { key: 'off', label: 'Silence' },
+    ],
+    moodOptions: MOOD_OPTIONS.map((m) => ({
+      key: m.key,
+      label: m.label,
+      description: m.caption,
+    })),
+  },
+  iconKeys: SOLSTICE_ICON_KEYS,
+  iconLabels: {
+    water: 'Hydrate',
+    stretch: 'Stretch',
+    breath: 'Breath',
+    sun: 'Sunlight',
+    walk: 'Walk',
+    tea: 'Tea & Nourish',
+    leaf: 'Nature',
+    sparkle: 'Intention',
+    moon: 'Unwind',
+    journal: 'Journal',
+    book: 'Read',
+    music: 'Sound',
+  },
+  scenes: SOLSTICE_SCENES,
+  getSceneMedia: getBrandSceneMedia,
+  createDefaultRoutines,
+  habitTemplates: HABIT_TEMPLATES,
+};

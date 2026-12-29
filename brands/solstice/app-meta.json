@@ -1,0 +1,12 @@
+{
+  "id": "solstice",
+  "name": "Solstice",
+  "shortName": "Solstice",
+  "tagline": "Unhurried Daily Routines",
+  "slug": "solstice-routines",
+  "bundleIdentifier": "com.solstice.routines",
+  "androidPackage": "com.solstice.routines",
+  "themeColor": "#FDF7F0",
+  "backgroundColor": "#FDF7F0",
+  "faviconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FDE8D7\"/><stop offset=\"100%\" stop-color=\"#E99A73\"/></linearGradient></defs><rect width=\"64\" height=\"64\" rx=\"18\" fill=\"url(#g)\"/><circle cx=\"32\" cy=\"34\" r=\"14\" fill=\"#FFF7EC\"/><path d=\"M0 44 Q20 34 40 42 T64 40 L64 64 L0 64 Z\" fill=\"#B94E35\"/></svg>"
+}

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useBrand } from '../brand';
 import {
   type CircadianTheme,
   getCurrentTimePeriod,
@@ -36,6 +37,7 @@ export function ThemeProvider({
   initialPeriod,
   onPeriodChange,
 }: ThemeProviderProps): React.ReactElement {
+  const brand = useBrand();
   const [uncontrolledPeriod, setUncontrolledPeriod] = useState<TimePeriod>(
     () => initialPeriod ?? getCurrentTimePeriod()
   );
@@ -55,10 +57,10 @@ export function ThemeProvider({
   const value = useMemo<ThemeContextValue>(
     () => ({
       period: activePeriod,
-      theme: getTheme(activePeriod),
+      theme: brand.themes[activePeriod] ?? getTheme(activePeriod),
       setPeriod,
     }),
-    [activePeriod, setPeriod]
+    [activePeriod, brand.themes, setPeriod]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

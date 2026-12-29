@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Line, Path } from 'react-native-svg';
 import { soundEngine, useSoundEngine } from '../audio';
+import { useBrand } from '../brand';
 import {
   BotanicalBloom,
   BreathingLotusOrb,
@@ -26,12 +27,11 @@ import {
 } from '../components/art';
 import { AmbientMotes, CrossFadeView } from '../components/motion';
 import { CalmButton, GlassCard, RitualProgressRing } from '../components/ui';
-import { MOOD_OPTIONS } from '../data/defaultRoutines';
 import { useRoutines } from '../state/RoutineContext';
 import {
   MOTION,
   USE_NATIVE_DRIVER,
-  getTheme,
+  fontFamily,
   radii,
   spacing,
   triggerHaptic,
@@ -46,18 +46,6 @@ export interface GuidedRitualScreenProps {
   initialStepIndex?: number;
   onClose: () => void;
 }
-
-const CELEBRATION_HEADLINES: Record<RoutinePeriod, string> = {
-  morning: 'Your morning is set in light',
-  afternoon: 'Your afternoon feels steady',
-  evening: 'Your evening is gently closed',
-};
-
-const CELEBRATION_SUBTITLES: Record<RoutinePeriod, string> = {
-  morning: 'You began the day with calm clarity and unhurried presence.',
-  afternoon: 'Your pace is restored — carry this quiet steadiness forward.',
-  evening: 'The day is softly set down. Rest deeply tonight.',
-};
 
 function formatTime(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
@@ -131,7 +119,8 @@ export function GuidedRitualScreen({
   const insets = useSafeAreaInsets();
   const { height: viewportHeight } = useWindowDimensions();
   const isCompactHeight = viewportHeight < 700;
-  const theme = getTheme(period);
+  const brand = useBrand();
+  const theme = brand.themes[period];
   const reducedMotion = useReducedMotion();
   const audio = useSoundEngine();
   const {
@@ -260,10 +249,10 @@ export function GuidedRitualScreen({
   }, [breathPhase, visible, isCelebration, isPaused, reducedMotion, breathTextOpacity]);
 
   const currentHabit = habits[stepIndex];
-  const currentScene = useMemo(
-    () => (currentHabit ? getSceneDescriptor(currentHabit.icon) : null),
-    [currentHabit]
-  );
+  const currentScene = useMemo(() => {
+    if (!currentHabit) return null;
+    return brand.scenes[currentHabit.icon] ?? getSceneDescriptor(currentHabit.icon);
+  }, [brand.scenes, currentHabit]);
 
   const completedInPeriodCount = useMemo(
     () =>
@@ -446,11 +435,11 @@ export function GuidedRitualScreen({
   const isPartialCelebration =
     habits.length > 0 && completedInPeriodCount < habits.length;
   const celebrationHeadline = isPartialCelebration
-    ? `A quiet pause · ${completedInPeriodCount} of ${habits.length} tended`
-    : CELEBRATION_HEADLINES[period];
+    ? `${brand.copy.partialCelebrationHeadline} · ${completedInPeriodCount} of ${habits.length}`
+    : brand.copy.celebrationHeadlines[period];
   const celebrationSubtitle = isPartialCelebration
-    ? 'Every step you tended counts — return whenever the moment feels right.'
-    : CELEBRATION_SUBTITLES[period];
+    ? brand.copy.partialCelebrationSubtitle
+    : brand.copy.celebrationSubtitles[period];
 
   const lotusSize = isCompactHeight ? 158 : 186;
   const ringSize = isCompactHeight ? 140 : 162;
@@ -664,11 +653,11 @@ export function GuidedRitualScreen({
                       { color: theme.colors.textMuted },
                     ]}
                   >
-                    HOW DO YOU FEEL RIGHT NOW?
+                    {brand.copy.moodPrompt.toUpperCase()}
                   </Text>
 
                   <View style={styles.moodRow}>
-                    {MOOD_OPTIONS.map((option) => {
+                    {brand.copy.moodOptions.map((option) => {
                       const active = selectedMood === option.key;
                       return (
                         <Pressable
@@ -707,12 +696,21 @@ export function GuidedRitualScreen({
                     })}
                   </View>
 
+                  <Text
+                    style={[
+                      typography.caption,
+                      styles.reflectionLabel,
+                      { color: theme.colors.textMuted },
+                    ]}
+                  >
+                    {brand.copy.reflectionLabel}
+                  </Text>
                   <TextInput
                     value={reflection}
                     onChangeText={setReflection}
-                    placeholder="One soft thought to carry forward..."
+                    placeholder={brand.copy.reflectionPlaceholder}
                     placeholderTextColor={theme.colors.textMuted}
-                    accessibilityLabel="Daily reflection note"
+                    accessibilityLabel={brand.copy.reflectionLabel}
                     maxLength={300}
                     style={[
                       styles.reflectionInput,
@@ -726,7 +724,11 @@ export function GuidedRitualScreen({
                   />
 
                   <CalmButton
-                    label="Return to Today"
+                    label={
+                      reflection.trim().length > 0
+                        ? brand.copy.saveReflectionCta
+                        : brand.copy.returnHomeCta
+                    }
                     onPress={handleFinishCelebration}
                     variant="primary"
                     size="lg"
@@ -813,6 +815,43 @@ export function GuidedRitualScreen({
                       >
                         {currentHabit.cue}
                       </Text>
+                    ) : null}
+
+                    {brand.features.scripture && currentHabit.scripture ? (
+                      <View style={styles.scriptureSlot}>
+                        <Text
+                          numberOfLines={3}
+                          style={[
+                            styles.centeredText,
+                            styles.scriptureVerseText,
+                            isCompactHeight && { fontSize: 13, lineHeight: 18 },
+                            {
+                              color: theme.colors.textPrimary,
+                              textShadowColor: theme.isDark
+                                ? 'rgba(8, 10, 22, 0.88)'
+                                : 'rgba(255, 250, 245, 0.96)',
+                            },
+                          ]}
+                        >
+                          “{currentHabit.scripture.text}”
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            typography.caption,
+                            styles.centeredText,
+                            styles.scriptureVerseRef,
+                            {
+                              color: theme.colors.accentPrimary,
+                              textShadowColor: theme.isDark
+                                ? 'rgba(8, 10, 22, 0.85)'
+                                : 'rgba(255, 250, 245, 0.96)',
+                            },
+                          ]}
+                        >
+                          {`— ${currentHabit.scripture.reference}`}
+                        </Text>
+                      </View>
                     ) : null}
                   </CrossFadeView>
 
@@ -916,7 +955,11 @@ export function GuidedRitualScreen({
                 {/* Minimalist Floating Bottom Control Dock */}
                 <View style={styles.bottomControlDock}>
                   <CalmButton
-                    label={isLastStep ? 'Finish Ritual' : 'Complete Step'}
+                    label={
+                      isLastStep
+                        ? brand.copy.completeFinalStepCta
+                        : brand.copy.completeStepCta
+                    }
                     onPress={handleCompleteStep}
                     variant="primary"
                     size="md"
@@ -976,7 +1019,7 @@ export function GuidedRitualScreen({
                           { color: theme.colors.textPrimary },
                         ]}
                       >
-                        Skip gently
+                        {brand.copy.skipStepCta}
                       </Text>
                     </Pressable>
                   </View>
@@ -1106,6 +1149,28 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 10,
   },
+  scriptureSlot: {
+    marginTop: 9,
+    paddingTop: 7,
+    maxWidth: 332,
+    alignItems: 'center',
+    gap: 3,
+  },
+  scriptureVerseText: {
+    fontFamily: fontFamily.serif,
+    fontStyle: 'italic',
+    fontSize: 14,
+    lineHeight: 20,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 12,
+  },
+  scriptureVerseRef: {
+    fontSize: 11,
+    letterSpacing: 0.4,
+    fontWeight: '600',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
+  },
   ringWrap: {
     width: 190,
     height: 190,
@@ -1195,9 +1260,14 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1,
   },
-  reflectionInput: {
+  reflectionLabel: {
     width: '100%',
     marginTop: spacing.md,
+    marginBottom: 4,
+    textAlign: 'left',
+  },
+  reflectionInput: {
+    width: '100%',
     paddingHorizontal: spacing.lg,
     paddingVertical: 13,
     borderRadius: radii.md,

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
+import { useBrand } from '../../brand';
 import { useTheme } from '../../theme/ThemeContext';
 import {
   MOTION,
@@ -23,9 +24,9 @@ import {
   USE_NATIVE_DRIVER,
   useReducedMotion,
 } from '../../theme/motion';
-import { radii, spacing, typography } from '../../theme/tokens';
+import { fontFamily, radii, spacing, typography } from '../../theme/tokens';
+import type { ScripturePassage } from '../../types/routine';
 import { HabitIcon, type HabitIconKey } from '../art/HabitIcon';
-import { getSceneMedia } from '../art/sceneRegistry';
 import { SparkleBurst } from '../motion/SparkleBurst';
 
 export interface HabitCardProps {
@@ -33,6 +34,7 @@ export interface HabitCardProps {
   cue?: string;
   durationMinutes: number;
   icon: HabitIconKey;
+  scripture?: ScripturePassage;
   completed?: boolean;
   onPress?: () => void;
   onToggleComplete?: () => void;
@@ -150,6 +152,7 @@ export function HabitCard({
   cue,
   durationMinutes,
   icon,
+  scripture,
   completed = false,
   onPress,
   onToggleComplete,
@@ -163,9 +166,10 @@ export function HabitCard({
   canMoveDown = true,
   style,
 }: HabitCardProps): React.ReactElement {
+  const brand = useBrand();
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
-  const sceneMedia = useMemo(() => getSceneMedia(icon), [icon]);
+  const sceneMedia = useMemo(() => brand.getSceneMedia(icon), [brand, icon]);
 
   const cardScale = useRef(new Animated.Value(1)).current;
   const cardLift = useRef(new Animated.Value(0)).current;
@@ -533,6 +537,23 @@ export function HabitCard({
                 {cue}
               </Text>
             ) : null}
+
+            {brand.features.scripture && scripture?.reference ? (
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.scriptureRef,
+                  {
+                    color: isCompletedRow
+                      ? theme.colors.textMuted
+                      : theme.colors.accentPrimary,
+                    opacity: isCompletedRow ? 0.72 : 0.84,
+                  },
+                ]}
+              >
+                {scripture.reference}
+              </Text>
+            ) : null}
           </View>
 
           </Pressable>
@@ -757,6 +778,14 @@ const styles = StyleSheet.create({
   cue: {
     fontWeight: '400',
     lineHeight: 18,
+  },
+  scriptureRef: {
+    fontFamily: fontFamily.serif,
+    fontStyle: 'italic',
+    fontSize: 11,
+    lineHeight: 15,
+    letterSpacing: 0.15,
+    marginTop: 1,
   },
   checkTouchArea: {
     width: 34,

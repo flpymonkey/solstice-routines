@@ -18,7 +18,11 @@ export type HabitIconKey =
   | 'sparkle'
   | 'moon'
   | 'leaf'
-  | 'music';
+  | 'music'
+  | 'prayer'
+  | 'scripture'
+  | 'olive'
+  | 'examen';
 
 export const HABIT_ICON_KEYS: readonly HabitIconKey[] = [
   'water',
@@ -33,11 +37,21 @@ export const HABIT_ICON_KEYS: readonly HabitIconKey[] = [
   'moon',
   'leaf',
   'music',
+  'prayer',
+  'scripture',
+  'olive',
+  'examen',
 ] as const;
 
 export type AmbientSoundKey = 'morning' | 'afternoon' | 'evening' | 'off';
 
 export type MoodKey = 'calm' | 'energized' | 'grateful' | 'grounded' | 'rested';
+
+export interface ScripturePassage {
+  reference: string;
+  text: string;
+  translation?: string;
+}
 
 export interface HabitItem {
   id: string;
@@ -45,6 +59,7 @@ export interface HabitItem {
   cue: string;
   durationMinutes: number;
   icon: HabitIconKey;
+  scripture?: ScripturePassage;
 }
 
 export interface RoutineConfig {
@@ -54,6 +69,7 @@ export interface RoutineConfig {
   reminderTime: string; // HH:MM
   ambientSound: AmbientSoundKey;
   habits: HabitItem[];
+  scripture?: ScripturePassage;
   updatedAt: string;
 }
 
@@ -73,14 +89,17 @@ export interface HabitTemplate {
   durationMinutes: number;
   icon: HabitIconKey;
   recommendedPeriod: RoutinePeriod;
+  scripture?: ScripturePassage;
 }
 
 export interface FirestoreRoutineDoc extends RoutineConfig {
   ownerId: string;
+  appId: string;
 }
 
 export interface FirestoreCheckinDoc extends DailyCheckin {
   ownerId: string;
+  appId: string;
   mood: MoodKey | '';
   reflection: string;
 }

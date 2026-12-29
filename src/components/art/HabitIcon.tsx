@@ -14,7 +14,11 @@ export type HabitIconKey =
   | 'sparkle'
   | 'moon'
   | 'leaf'
-  | 'music';
+  | 'music'
+  | 'prayer'
+  | 'scripture'
+  | 'olive'
+  | 'examen';
 
 export const HABIT_ICON_KEYS: readonly HabitIconKey[] = [
   'water',
@@ -29,6 +33,10 @@ export const HABIT_ICON_KEYS: readonly HabitIconKey[] = [
   'moon',
   'leaf',
   'music',
+  'prayer',
+  'scripture',
+  'olive',
+  'examen',
 ] as const;
 
 export const HABIT_ICON_LABELS: Record<HabitIconKey, string> = {
@@ -44,6 +52,10 @@ export const HABIT_ICON_LABELS: Record<HabitIconKey, string> = {
   moon: 'Unwind',
   leaf: 'Nature',
   music: 'Sound',
+  prayer: 'Prayer',
+  scripture: 'Scripture',
+  olive: 'Olive Grove',
+  examen: 'Examen',
 };
 
 export interface HabitIconProps {
@@ -447,6 +459,151 @@ export function HabitIcon({
               strokeWidth={strokeWidth * 0.85}
               strokeLinecap="round"
               strokeOpacity={0.65}
+            />
+          </G>
+        );
+
+      case 'prayer':
+        return (
+          <G>
+            {/* Sunlit stone chapel archway with subtle dawn light */}
+            <Path
+              d="M5.5 20V11C5.5 7.4 8.4 4.5 12 4.5C15.6 4.5 18.5 7.4 18.5 11V20"
+              fill={fillAccent}
+              fillOpacity={duotoneOpacity}
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <Line
+              x1={4}
+              y1={20}
+              x2={20}
+              y2={20}
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+            />
+            <Line
+              x1={12}
+              y1={8.5}
+              x2={12}
+              y2={15.2}
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.9}
+              strokeLinecap="round"
+            />
+            <Line
+              x1={9.4}
+              y1={11.1}
+              x2={14.6}
+              y2={11.1}
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.9}
+              strokeLinecap="round"
+            />
+          </G>
+        );
+
+      case 'scripture':
+        return (
+          <G>
+            {/* Open illuminated Scripture with gentle ribbon bookmark */}
+            <Path
+              d="M3.5 6.4C5.7 5.5 8.8 5.6 12 7.2C15.2 5.6 18.3 5.5 20.5 6.4V17.6C18.2 16.8 15.2 16.9 12 18.5C8.8 16.9 5.8 16.8 3.5 17.6V6.4Z"
+              fill={fillAccent}
+              fillOpacity={duotoneOpacity}
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              strokeLinejoin="round"
+            />
+            <Line
+              x1={12}
+              y1={7.2}
+              x2={12}
+              y2={18.5}
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.9}
+              strokeLinecap="round"
+            />
+            <Path
+              d="M15.2 6.4V11.8L16.6 10.7L18 11.8V6.1"
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.85}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </G>
+        );
+
+      case 'olive':
+        return (
+          <G>
+            {/* Graceful Mediterranean olive branch */}
+            <Path
+              d="M4.5 19.2C8.5 16.2 12.8 12.4 18.8 6.2"
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              fill="none"
+            />
+            <Path
+              d="M11.6 13.1C9.5 12.4 8.2 10.5 8.6 8.4C10.8 8.3 12.4 10 11.6 13.1Z"
+              fill={fillAccent}
+              fillOpacity={duotoneOpacity + 0.06}
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.9}
+              strokeLinejoin="round"
+            />
+            <Path
+              d="M15.5 9.3C15.1 7.1 16.2 5.2 18.4 4.5C19.1 6.6 17.9 8.7 15.5 9.3Z"
+              fill={fillAccent}
+              fillOpacity={duotoneOpacity + 0.06}
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.9}
+              strokeLinejoin="round"
+            />
+            <Path
+              d="M12.6 12.6C14.8 12.4 16.8 13.5 17.4 15.5C15.2 16.2 13.3 14.9 12.6 12.6Z"
+              fill={fillAccent}
+              fillOpacity={duotoneOpacity + 0.06}
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.9}
+              strokeLinejoin="round"
+            />
+          </G>
+        );
+
+      case 'examen':
+        return (
+          <G>
+            {/* Warm beeswax evening candle with gentle glow */}
+            <Path
+              d="M12 4.2C12 4.2 14.2 6.6 14.2 8.2C14.2 9.4 13.2 10.4 12 10.4C10.8 10.4 9.8 9.4 9.8 8.2C9.8 6.6 12 4.2 12 4.2Z"
+              fill={fillAccent}
+              fillOpacity={duotoneOpacity + 0.14}
+              stroke={stroke}
+              strokeWidth={strokeWidth * 0.95}
+              strokeLinejoin="round"
+            />
+            <Path
+              d="M8.8 12.4H15.2V19.6H8.8V12.4Z"
+              fill={fillAccent}
+              fillOpacity={duotoneOpacity}
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              strokeLinejoin="round"
+            />
+            <Line
+              x1={6.4}
+              y1={19.6}
+              x2={17.6}
+              y2={19.6}
+              stroke={stroke}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
             />
           </G>
         );

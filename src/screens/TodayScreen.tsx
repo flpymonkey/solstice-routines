@@ -26,40 +26,21 @@ import {
   HabitCard,
   RitualProgressRing,
 } from '../components/ui';
+import { useBrand } from '../brand';
 import { useRoutines } from '../state/RoutineContext';
-import { radii, spacing, triggerHaptic, typography, useTheme } from '../theme';
+import {
+  fontFamily,
+  radii,
+  spacing,
+  triggerHaptic,
+  typography,
+  useTheme,
+} from '../theme';
 import { ROUTINE_PERIODS, type RoutinePeriod } from '../types/routine';
 import { CustomizeRoutineModal } from './CustomizeRoutineModal';
 import { GuidedRitualScreen } from './GuidedRitualScreen';
 import { RhythmSheet } from './RhythmSheet';
 import { SoundscapeSheet } from './SoundscapeSheet';
-
-const PERIOD_GREETINGS: Record<RoutinePeriod, string> = {
-  morning: 'Your morning begins softly',
-  afternoon: 'A quiet midday reset',
-  evening: 'Let the day soften',
-};
-
-const PERIOD_CTA_LABELS: Record<
-  RoutinePeriod,
-  { begin: string; continue: string; replay: string }
-> = {
-  morning: {
-    begin: 'Begin Ritual',
-    continue: 'Continue Ritual',
-    replay: 'Replay Ritual',
-  },
-  afternoon: {
-    begin: 'Begin Reset',
-    continue: 'Continue Reset',
-    replay: 'Replay Reset',
-  },
-  evening: {
-    begin: 'Begin Unwind',
-    continue: 'Continue Unwind',
-    replay: 'Replay Unwind',
-  },
-};
 
 function openExternalUrl(url: string): void {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -107,6 +88,7 @@ function LanternStarGlyph({ color }: { color: string }): React.ReactElement {
 export function TodayScreen(): React.ReactElement {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const brand = useBrand();
   const { theme } = useTheme();
   const audio = useSoundEngine();
   const {
@@ -115,6 +97,7 @@ export function TodayScreen(): React.ReactElement {
     setActivePeriod,
     routines,
     checkins,
+    todayDateKey,
     todayCheckin,
     toggleHabitComplete,
     user,
@@ -196,30 +179,47 @@ export function TodayScreen(): React.ReactElement {
   );
 
   const primaryCtaLabel = useMemo(() => {
-    if (totalCount === 0) return 'Add Steps';
-    const copy = PERIOD_CTA_LABELS[activePeriod];
+    if (totalCount === 0) return brand.copy.emptyRoutineAction;
+    const copy = brand.copy.periodCtaLabels[activePeriod];
     if (completedCount === 0) return copy.begin;
     if (completedCount < totalCount) return copy.continue;
     return copy.replay;
-  }, [activePeriod, completedCount, totalCount]);
+  }, [activePeriod, brand.copy, completedCount, totalCount]);
 
   const summaryMicrocopy = useMemo(() => {
+    const singular = brand.copy.stepsNounSingular;
+    const plural = brand.copy.stepsNounPlural;
     if (totalCount === 0) {
-      return 'Shape your own calm ritual';
+      return brand.copy.emptyRoutineSummary;
     }
     if (completedCount === totalCount) {
       return `Complete · ${totalMinutes} min well spent`;
     }
     if (completedCount === 0) {
       return `${totalCount} gentle ${
-        totalCount === 1 ? 'step' : 'steps'
+        totalCount === 1 ? singular : plural
       } · ${totalMinutes} min`;
     }
     const left = totalCount - completedCount;
     return `${left} ${
-      left === 1 ? 'step' : 'steps'
+      left === 1 ? singular : plural
     } left · ~${remainingMinutes} min`;
-  }, [completedCount, remainingMinutes, totalCount, totalMinutes]);
+  }, [
+    brand.copy.emptyRoutineSummary,
+    brand.copy.stepsNounPlural,
+    brand.copy.stepsNounSingular,
+    completedCount,
+    remainingMinutes,
+    totalCount,
+    totalMinutes,
+  ]);
+
+  const dailyVerse = useMemo(() => {
+    if (!brand.features.dailyAnchorVerse || !brand.getDailyVerse) {
+      return null;
+    }
+    return brand.getDailyVerse(todayDateKey, activePeriod);
+  }, [brand, todayDateKey, activePeriod]);
 
   const handleLaunchGuided = (explicitIndex?: number): void => {
     if (habits.length === 0) {
@@ -246,12 +246,6 @@ export function TodayScreen(): React.ReactElement {
     'Signed in';
 
   const heroHeight = 236 + (insets.top > 0 ? Math.min(insets.top, 44) : 12);
-
-  const PERIOD_LABELS: Record<RoutinePeriod, string> = {
-    morning: 'Morning',
-    afternoon: 'Afternoon',
-    evening: 'Evening',
-  };
 
   const mainContent = (
     <View style={styles.sanctuaryInner}>
@@ -292,7 +286,7 @@ export function TodayScreen(): React.ReactElement {
                     { color: theme.colors.textOnHorizon },
                   ]}
                 >
-                  Solstice
+                  {brand.meta.name}
                 </Text>
               </View>
 
@@ -338,7 +332,7 @@ export function TodayScreen(): React.ReactElement {
                       },
                     ]}
                   >
-                    {audio.ambientActive ? 'Playing' : 'Sound'}
+                    {audio.ambientActive ? 'Playing' : brand.copy.soundButton}
                   </Text>
                 </Pressable>
 
@@ -349,7 +343,7 @@ export function TodayScreen(): React.ReactElement {
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
-                  accessibilityLabel="Open gentle rhythm overview"
+                  accessibilityLabel={`Open ${brand.copy.rhythmSheetTitle.toLowerCase()} overview`}
                   style={({ pressed }) => [
                     styles.frostedPill,
                     {
@@ -367,7 +361,9 @@ export function TodayScreen(): React.ReactElement {
                       { color: theme.colors.textPrimary, fontWeight: '600' },
                     ]}
                   >
-                    {rhythmDaysCount > 0 ? `Rhythm · ${rhythmDaysCount}` : 'Rhythm'}
+                    {rhythmDaysCount > 0
+                      ? `${brand.copy.rhythmButton} · ${rhythmDaysCount}`
+                      : brand.copy.rhythmButton}
                   </Text>
                 </Pressable>
               </View>
@@ -387,7 +383,7 @@ export function TodayScreen(): React.ReactElement {
                   { color: theme.colors.textOnHorizon },
                 ]}
               >
-                {PERIOD_GREETINGS[activePeriod]}
+                {brand.copy.periodGreetings[activePeriod]}
               </Text>
               <Text
                 numberOfLines={2}
@@ -486,7 +482,7 @@ export function TodayScreen(): React.ReactElement {
               />
               {totalCount > 0 ? (
                 <CalmButton
-                  label="Customize"
+                  label={brand.copy.customizeButton}
                   onPress={() => {
                     void soundEngine.playSfx('tap_wood');
                     setCustomizeVisible(true);
@@ -499,6 +495,60 @@ export function TodayScreen(): React.ReactElement {
             </View>
           </GlassCard>
 
+          {/* Quiet Daily Anchor Verse Ribbon (only rendered for Scripture-enabled brands) */}
+          {dailyVerse ? (
+            <View
+              style={[
+                styles.dailyVerseCard,
+                {
+                  backgroundColor: theme.colors.surfaceCard,
+                  borderColor: theme.colors.borderSubtle,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.dailyVerseAccent,
+                  { backgroundColor: theme.colors.accentPrimary },
+                ]}
+              />
+              <CrossFadeView
+                transitionKey={`${activePeriod}-${dailyVerse.reference}`}
+                offsetY={5}
+                style={styles.dailyVerseBody}
+              >
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.dailyVerseLabel,
+                    { color: theme.colors.accentPrimary },
+                  ]}
+                >
+                  {(brand.copy.dailyVerseLabel ?? 'Verse for this hour').toUpperCase()}
+                </Text>
+                <Text
+                  style={[
+                    styles.dailyVerseText,
+                    { color: theme.colors.textPrimary },
+                  ]}
+                >
+                  “{dailyVerse.text}”
+                </Text>
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.dailyVerseRef,
+                    { color: theme.colors.textMuted },
+                  ]}
+                >
+                  {dailyVerse.translation
+                    ? `${dailyVerse.reference} · ${dailyVerse.translation}`
+                    : dailyVerse.reference}
+                </Text>
+              </CrossFadeView>
+            </View>
+          ) : null}
+
           {/* Habit Checklist Section */}
           <View style={styles.stepsHeader}>
             <Text
@@ -508,7 +558,7 @@ export function TodayScreen(): React.ReactElement {
                 { color: theme.colors.textMuted },
               ]}
             >
-              TODAY&apos;S STEPS
+              {`TODAY'S ${brand.copy.stepsNounPlural.toUpperCase()}`}
             </Text>
             <Text
               style={[
@@ -533,6 +583,7 @@ export function TodayScreen(): React.ReactElement {
                     cue={habit.cue}
                     durationMinutes={habit.durationMinutes}
                     icon={habit.icon}
+                    scripture={habit.scripture}
                     completed={completedSet.has(habit.id)}
                     onToggleComplete={() =>
                       toggleHabitComplete(activePeriod, habit.id)
@@ -716,7 +767,7 @@ export function TodayScreen(): React.ReactElement {
                         },
                       ]}
                     >
-                      Keep your routines across devices
+                      {brand.copy.syncSignInPrompt}
                     </Text>
                     <CalmButton
                       label="Sign in with Google"
@@ -786,7 +837,7 @@ export function TodayScreen(): React.ReactElement {
                     accessibilityRole="tab"
                     accessibilityState={{ selected: isActive }}
                     aria-selected={isActive}
-                    accessibilityLabel={`${PERIOD_LABELS[period]} routine${
+                    accessibilityLabel={`${brand.copy.periodLabels[period]} routine${
                       isNow ? ', current time of day' : ''
                     }${isDone ? ', complete' : ''}`}
                     style={({ pressed }) => [
@@ -812,7 +863,7 @@ export function TodayScreen(): React.ReactElement {
                         },
                       ]}
                     >
-                      {PERIOD_LABELS[period]}
+                      {brand.copy.periodLabels[period]}
                     </Text>
                     {isDone ? (
                       <View
@@ -1034,6 +1085,42 @@ const styles = StyleSheet.create({
   },
   beginButton: {
     flex: 1,
+  },
+  dailyVerseCard: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderRadius: radii.md,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingRight: spacing.lg,
+    paddingLeft: 12,
+    gap: 12,
+  },
+  dailyVerseAccent: {
+    width: 3,
+    borderRadius: 99,
+    opacity: 0.78,
+  },
+  dailyVerseBody: {
+    flex: 1,
+    gap: 4,
+  },
+  dailyVerseLabel: {
+    fontSize: 10,
+    letterSpacing: 1.1,
+    fontWeight: '600',
+  },
+  dailyVerseText: {
+    fontFamily: fontFamily.serif,
+    fontStyle: 'italic',
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  dailyVerseRef: {
+    fontSize: 11,
+    letterSpacing: 0.25,
+    marginTop: 1,
   },
   stepsHeader: {
     flexDirection: 'row',

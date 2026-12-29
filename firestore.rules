@@ -1,18 +1,21 @@
 rules_version = '2';
 
 // Assumed Data Model:
-// Collection routines (ID: {ownerId}_{period}) ->
+// Collection routines (ID: {ownerId}_{period} for solstice, or {ownerId}_{appId}_{period} for sibling skins) ->
 //   ownerId: string (required, immutable, <= 128, == request.auth.uid)
+//   appId: string (required on create, immutable once set, ^[a-z][a-z0-9-]{1,31}$)
 //   period: string (required, immutable, morning|afternoon|evening)
 //   title: string (required, 1..80)
 //   subtitle: string (optional, 0..140)
-//   reminderTime: string (required, HH:MM)
+//   reminderTime: string (required, HH:MM 00:00..23:59)
 //   ambientSound: string (required, morning|afternoon|evening|off)
 //   habits: list (required, <= 25 items)
+//   scripture: map (optional, { reference: 1..80, text: 1..400, translation?: 0..24 })
 //   updatedAt: string (required, 1..40)
 //
-// Collection checkins (ID: {ownerId}_{dateKey}) ->
+// Collection checkins (ID: {ownerId}_{dateKey} for solstice, or {ownerId}_{appId}_{dateKey} for sibling skins) ->
 //   ownerId: string (required, immutable, <= 128, == request.auth.uid)
+//   appId: string (required on create, immutable once set, ^[a-z][a-z0-9-]{1,31}$)
 //   dateKey: string (required, immutable, YYYY-MM-DD)
 //   completedHabitIds: list (required, <= 100 unique strings)
 //   completedPeriods: list (required, <= 3 unique strings)
@@ -21,8 +24,8 @@ rules_version = '2';
 //   updatedAt: string (required, 1..40)
 //
 // Access Matrix:
-// Collection routines -> get/list: owner; create: owner (ownerId == uid, docId == uid + '_' + period); update: owner (ownerId & period immutable); delete: owner
-// Collection checkins -> get/list: owner; create: owner (ownerId == uid, docId == uid + '_' + dateKey); update: owner (ownerId & dateKey immutable); delete: owner
+// Collection routines -> get/list: owner; create: owner (ownerId == uid, strict app-scoped docId); update: owner (ownerId, appId & period immutable); delete: owner
+// Collection checkins -> get/list: owner; create: owner (ownerId == uid, strict app-scoped docId); update: owner (ownerId, appId & dateKey immutable); delete: owner
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -46,23 +49,57 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
+    function isValidAppId(val) {
+      return val is string && val.matches('^[a-z][a-z0-9-]{1,31}$');
+    }
+
+    function isAppIdImmutable() {
+      return ('appId' in resource.data)
+        ? (request.resource.data.appId == resource.data.appId)
+        : (request.resource.data.appId == 'solstice');
+    }
+
+    function isValidScripture(s) {
+      return s is map
+        && hasRequiredFields(s, ['reference', 'text'])
+        && hasOnlyAllowedFields(s, ['reference', 'text', 'translation'])
+        && s.reference is string && s.reference.size() >= 1 && s.reference.size() <= 80
+        && s.text is string && s.text.size() >= 1 && s.text.size() <= 400
+        && (!('translation' in s) || (s.translation is string && s.translation.size() <= 24));
+    }
+
+    function expectedRoutineDocId(uid, appId, period) {
+      return appId == 'solstice'
+        ? uid + '_' + period
+        : uid + '_' + appId + '_' + period;
+    }
+
+    function expectedCheckinDocId(uid, appId, dateKey) {
+      return appId == 'solstice'
+        ? uid + '_' + dateKey
+        : uid + '_' + appId + '_' + dateKey;
+    }
+
     function isValidRoutine(data) {
-      return hasRequiredFields(data, ['ownerId', 'period', 'title', 'reminderTime', 'ambientSound', 'habits', 'updatedAt'])
-        && hasOnlyAllowedFields(data, ['ownerId', 'period', 'title', 'subtitle', 'reminderTime', 'ambientSound', 'habits', 'updatedAt'])
+      return hasRequiredFields(data, ['ownerId', 'appId', 'period', 'title', 'reminderTime', 'ambientSound', 'habits', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'appId', 'period', 'title', 'subtitle', 'reminderTime', 'ambientSound', 'habits', 'scripture', 'updatedAt'])
         && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && isValidAppId(data.appId)
         && data.period is string && data.period in ['morning', 'afternoon', 'evening']
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
         && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 140))
-        && data.reminderTime is string && data.reminderTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+        && data.reminderTime is string && data.reminderTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
         && data.ambientSound is string && data.ambientSound in ['morning', 'afternoon', 'evening', 'off']
         && data.habits is list && data.habits.size() <= 25
+        && (!('scripture' in data) || isValidScripture(data.scripture))
         && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40;
     }
 
     function isValidCheckin(data) {
-      return hasRequiredFields(data, ['ownerId', 'dateKey', 'completedHabitIds', 'completedPeriods', 'updatedAt'])
-        && hasOnlyAllowedFields(data, ['ownerId', 'dateKey', 'completedHabitIds', 'completedPeriods', 'mood', 'reflection', 'updatedAt'])
+      return hasRequiredFields(data, ['ownerId', 'appId', 'dateKey', 'completedHabitIds', 'completedPeriods', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'appId', 'dateKey', 'completedHabitIds', 'completedPeriods', 'mood', 'reflection', 'updatedAt'])
         && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && isValidAppId(data.appId)
         && data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && data.completedHabitIds is list
         && data.completedHabitIds.size() <= 100
@@ -80,9 +117,10 @@ service cloud.firestore {
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
         && isValidRoutine(request.resource.data)
-        && routineId == request.auth.uid + '_' + request.resource.data.period;
+        && routineId == expectedRoutineDocId(request.auth.uid, request.resource.data.appId, request.resource.data.period);
       allow update: if isDocOwner()
         && areImmutableFieldsUnchanged(['ownerId', 'period'])
+        && isAppIdImmutable()
         && isValidRoutine(request.resource.data);
       allow delete: if isDocOwner();
     }
@@ -92,9 +130,10 @@ service cloud.firestore {
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
         && isValidCheckin(request.resource.data)
-        && checkinId == request.auth.uid + '_' + request.resource.data.dateKey;
+        && checkinId == expectedCheckinDocId(request.auth.uid, request.resource.data.appId, request.resource.data.dateKey);
       allow update: if isDocOwner()
         && areImmutableFieldsUnchanged(['ownerId', 'dateKey'])
+        && isAppIdImmutable()
         && isValidCheckin(request.resource.data);
       allow delete: if isDocOwner();
     }

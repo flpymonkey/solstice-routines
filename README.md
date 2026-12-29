@@ -1,54 +1,36 @@
-# Solstice — Calm Daily Routines (Expo iOS + Web)
+# Solstice & Selah — Multi-Skin Daily Routines Platform
 
-**Solstice** is a serene, uncluttered daily routines app for **iOS and Web** built with **Expo SDK 52**, combining **Fabulous**-inspired circadian atmosphere, **Duolingo**-inspired tactile micro-interactions (reimagined calmly), bespoke acoustic soundscapes, and **12 living 2.5D painterly task animations** crafted with a museum-grade gouache-meets-oil pipeline.
+An Expo SDK 52 (iOS + Web) daily routines architecture with a **shared core engine** and swappable **Brand Packs (`brands/<flavor>/`)**, powered by a repeatable 2.5D painterly animation pipeline, zero-network Web Audio soundscapes, and multi-app Firestore cloud sync.
 
----
+## Included App Skins
 
-## Highlights
+| Flavor | App Name | Theme & Focus | Live Build Command |
+|---|---|---|---|
+| `solstice` | **Solstice** | Secular, unhurried circadian routines (warm sunrise peach, sage, twilight indigo) | `npm run build:solstice` |
+| `selah` | **Selah** | Christian devotional routines with rotating daily & per-practice Bible verses (parchment gold, olive, candlelit vespers) + 4 bespoke Christian 2.5D paintings | `npm run build:selah` |
 
-- **Time-of-Day First Simplicity:** Opens automatically to your local time of day (**Morning**, **Afternoon**, or **Evening**) with a warm editorial greeting and zero top-bar clutter; a quiet inline footer switcher lets you peek at other times of day anytime.
-- **Living Painterly Task Backgrounds (12 Scenes):** Every default task (and every custom task via its chosen icon) has its own seamless 8-second 2.5D animated painting — full-screen in **Guided Ritual Focus Mode** with smooth cross-fades, plus subtle cropped painterly peeks on Today habit cards.
-- **Guided Ritual Focus Mode:** Step calmly through each habit with a 4s-inhale / 6s-exhale `BreathingLotusOrb`, live countdown timer, `+1 min`, gentle skip, and a `BotanicalBloom` celebration with 1-tap mood & reflection check-in.
-- **Customizable Routines:** Add, edit, reorder, and delete steps (with Undo) across Morning, Afternoon, and Evening, browse 1-tap Quick-Add inspirations, and preview each icon's matching living artwork.
-- **Organic Soundscapes & Chimes:** Zero-network pure Web Audio API synthesizer with warm wooden-room reverb on Web + bundled `.wav` assets via `expo-av` on native iOS (`Dawn Chorus`, `Sunlit Meadow`, `Velvet Twilight`, plus 6 tactile chimes).
-- **Cloud Sync (Optional, Zero Login Wall):** Use immediately with no login gate; sign in with Google anytime to sync custom routines and daily check-ins across devices.
+## Architecture Overview
 
----
+- **`src/`** — 100% shared app engine: screens, motion primitives, circadian horizon art, audio DSP (`src/audio/`), state (`src/state/RoutineContext.tsx`), multi-app isolated Firestore sync (`src/firebase/client.ts`), and `BrandProvider` (`src/brand/`).
+- **`brands/<flavor>/`** — Self-contained brand pack resolved at build time via the `@brand` alias in `metro.config.js` and `app.config.js`:
+  - `app-meta.json` — App name, slug, iOS bundle ID, Android package, theme color, SVG favicon.
+  - `themes.ts` — Morning, Afternoon/Midday, and Evening circadian palettes.
+  - `scenes.ts` & `sceneMedia.{ts,web.ts,native.ts}` — Maps 12 curated scene slots (reusing shared nature loops from `assets/scenes/` and/or overriding with bespoke loops in `brands/<flavor>/scenes/`).
+  - `verses.ts` *(optional)* — Offline-first scripture library when `features.scripture` is enabled.
+  - `index.ts` — Exports typed `brandConfig: BrandConfig`.
+- **`pipeline/`** — Multi-brand 2.5D depth/normal/motion rendering and automated loop QA (`python3 pipeline/build_scenes.py --brand <flavor> --workers 4`).
 
-## Quick Start
+## Adding a New Skin
 
-```bash
-# Install dependencies (bun or npm)
-bun install
-
-# Run Expo (iOS Simulator / Expo Go / Web)
-npm run expo:start
-npm run ios
-npm run web
-
-# Typecheck & export production Web bundle
-npm run typecheck
-npm run build
-
-# Run zero-dependency production static server (supports HTTP Range for Safari video)
-npm start
-```
-
----
-
-## Living 2.5D Task Art Pipeline (`pipeline/`)
-
-All 12 seamless looping task animations (`540×960`, 24fps, 8.0s / 192 frames, `~280–390 KB` H.264 MP4 + `~25 KB` WebP poster) are generated and verified by the self-contained studio in [`pipeline/`](./pipeline/README.md):
-
-1. **Painterly Base Plates** (`pipeline/plates/<key>.png`) — 9:16 gouache-meets-oil artworks art-directed with calm center typography corridors (`docs/scene-art-bible.md`).
-2. **Paired RGB Aux Maps** (`pipeline/bake_aux_maps.py`) — R = smooth 2.5D depth, G = feathered water/motion mask, B = warm chiaroscuro emissive glow mask.
-3. **2.5D Painterly Shader Renderer** (`pipeline/render_scene.py` + Remotion/Three.js companion in `pipeline/remotion/`) — closed-circle seamless breathing zoom, 2.5D bilinear parallax, 2-octave periodic water caustics, organic chiaroscuro flicker, 7 deterministic zero-teleport particle systems (`dust`, `pollen`, `mist`, `steam`, `fireflies`, `rain`, `ripple`), and subtle Belgian linen weave.
-4. **Automated Loop-Seam & Continuity QA Gate** (`pipeline/qa_gate.py`) — verifies exact codec/dimensions, `+faststart`, zero animation jumps/black/frozen frames, and seamless `f191 → f000` loop continuity (`docs/scene-qa-report.md`).
-
-```bash
-# Rebuild all 12 living scenes + posters + QA gate + sync to public/scenes/
-npm run scenes:build
-
-# Run automated motion & loop-seam QA only
-npm run scenes:qa
-```
+1. Duplicate `brands/solstice/` to `brands/<your-flavor>/`.
+2. Update `app-meta.json`, palettes, copy, default routines, and optional feature flags in `index.ts`.
+3. Optionally paint bespoke plates in `pipeline/brands/<your-flavor>/plates/`, define `pipeline/brands/<your-flavor>/scenes.json`, and run `python3 pipeline/build_scenes.py --brand <your-flavor> --workers 4`.
+4. Build and preview:
+   ```bash
+   npm run build:flavor -- <your-flavor>
+   APP_FLAVOR=<your-flavor> npm start
+   ```
+   Or launch in Expo iOS/Web:
+   ```bash
+   APP_FLAVOR=<your-flavor> npx expo start --ios
+   ```

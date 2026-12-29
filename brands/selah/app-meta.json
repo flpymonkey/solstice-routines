@@ -1,0 +1,12 @@
+{
+  "id": "selah",
+  "name": "Selah",
+  "shortName": "Selah",
+  "tagline": "Daily Rhythm in the Word",
+  "slug": "selah-devotions",
+  "bundleIdentifier": "com.selah.devotions",
+  "androidPackage": "com.selah.devotions",
+  "themeColor": "#FAF5EB",
+  "backgroundColor": "#FAF5EB",
+  "faviconSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FAF2DF\"/><stop offset=\"100%\" stop-color=\"#DFC089\"/></linearGradient></defs><rect width=\"64\" height=\"64\" rx=\"18\" fill=\"url(#g)\"/><path d=\"M16 54V28C16 19.2 23.2 12 32 12C40.8 12 48 19.2 48 28V54Z\" fill=\"#FFFBF2\" opacity=\"0.88\"/><line x1=\"32\" y1=\"21\" x2=\"32\" y2=\"43\" stroke=\"#9A6A24\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><line x1=\"24\" y1=\"29\" x2=\"40\" y2=\"29\" stroke=\"#9A6A24\" stroke-width=\"3.6\" stroke-linecap=\"round\"/></svg>"
+}

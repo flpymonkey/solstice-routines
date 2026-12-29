@@ -11,8 +11,8 @@ import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { User } from 'firebase/auth';
 import { soundEngine } from '../audio';
+import { useBrand } from '../brand';
 import {
-  createDefaultRoutines,
   getDefaultPeriodForTime,
   getLocalDateKey,
 } from '../data/defaultRoutines';
@@ -35,6 +35,7 @@ import {
   ROUTINE_PERIODS,
   RoutineConfig,
   RoutinePeriod,
+  ScripturePassage,
 } from '../types/routine';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
@@ -51,6 +52,7 @@ export interface NewHabitInput {
   cue: string;
   durationMinutes: number;
   icon: HabitItem['icon'];
+  scripture?: ScripturePassage;
 }
 
 export type RoutineMetaPatch = Partial<
@@ -168,11 +170,23 @@ function generateHabitId(period: RoutinePeriod): string {
 
 const RoutineContext = createContext<RoutineContextValue | null>(null);
 
+function normalizeScripture(
+  scripture?: ScripturePassage
+): ScripturePassage | undefined {
+  if (!scripture) return undefined;
+  const reference = scripture.reference.trim().slice(0, 80);
+  const text = scripture.text.trim().slice(0, 400);
+  if (!reference || !text) return undefined;
+  const translation = scripture.translation?.trim().slice(0, 24);
+  return translation ? { reference, text, translation } : { reference, text };
+}
+
 export function RoutineProvider({
   children,
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
+  const brand = useBrand();
   const [todayDateKey, setTodayDateKey] = useState<string>(() =>
     getLocalDateKey()
   );
@@ -183,7 +197,7 @@ export function RoutineProvider({
     getDefaultPeriodForTime()
   );
   const [routines, setRoutines] = useState<Record<RoutinePeriod, RoutineConfig>>(
-    () => createDefaultRoutines()
+    () => brand.createDefaultRoutines()
   );
   const [checkins, setCheckins] = useState<Record<string, DailyCheckin>>(() => {
     const initialKey = getLocalDateKey();
@@ -709,6 +723,7 @@ export function RoutineProvider({
         return null;
       }
 
+      const normalizedScripture = normalizeScripture(input.scripture);
       const newHabit: HabitItem = {
         id: input.id ?? generateHabitId(period),
         title: trimmedTitle,
@@ -718,6 +733,7 @@ export function RoutineProvider({
           Math.min(60, Math.round(input.durationMinutes || 3))
         ),
         icon: input.icon,
+        ...(normalizedScripture ? { scripture: normalizedScripture } : {}),
       };
 
       applyRoutineUpdate(period, (routine) => ({
@@ -738,7 +754,11 @@ export function RoutineProvider({
         ...routine,
         habits: routine.habits.map((habit) => {
           if (habit.id !== habitId) return habit;
-          return {
+          const nextScripture =
+            'scripture' in patch
+              ? normalizeScripture(patch.scripture)
+              : habit.scripture;
+          const nextHabit: HabitItem = {
             ...habit,
             title:
               patch.title !== undefined
@@ -754,6 +774,12 @@ export function RoutineProvider({
                 : habit.durationMinutes,
             icon: patch.icon !== undefined ? patch.icon : habit.icon,
           };
+          if (nextScripture) {
+            nextHabit.scripture = nextScripture;
+          } else {
+            delete nextHabit.scripture;
+          }
+          return nextHabit;
         }),
       }));
 
@@ -843,7 +869,7 @@ export function RoutineProvider({
       const previousHabitIds = routinesRef.current[period].habits.map(
         (h) => h.id
       );
-      const defaults = createDefaultRoutines()[period];
+      const defaults = brand.createDefaultRoutines()[period];
       const defaultIdSet = new Set(defaults.habits.map((h) => h.id));
       const orphanedIds = previousHabitIds.filter(
         (id) => !defaultIdSet.has(id)
@@ -865,7 +891,7 @@ export function RoutineProvider({
 
       void soundEngine.playSfx('tap_wood');
     },
-    [applyRoutineUpdate]
+    [applyRoutineUpdate, brand]
   );
 
   const dismissAuthNotice = useCallback(() => {
@@ -1017,7 +1043,7 @@ export function RoutineProvider({
       setAuthNotice({
         message:
           result.message ??
-          'Pop-up sign-in was blocked. Open Solstice in a full browser window to sign in.',
+          `Pop-up sign-in was blocked. Open ${brand.meta.name} in a full browser window to sign in.`,
         openUrl: result.openUrl,
         tone: 'warning',
       });
@@ -1029,7 +1055,7 @@ export function RoutineProvider({
         tone: 'info',
       });
     }
-  }, [retrySync, runTrackedWrite]);
+  }, [brand.meta.name, retrySync, runTrackedWrite]);
 
   const signOut = useCallback(async () => {
     void soundEngine.playSfx('tap_wood');
@@ -1045,7 +1071,7 @@ export function RoutineProvider({
     }
 
     const freshDateKey = getLocalDateKey();
-    const freshRoutines = createDefaultRoutines();
+    const freshRoutines = brand.createDefaultRoutines();
     const freshCheckins: Record<string, DailyCheckin> = {
       [freshDateKey]: createEmptyCheckin(freshDateKey),
     };
@@ -1074,7 +1100,7 @@ export function RoutineProvider({
           }
         : null
     );
-  }, []);
+  }, [brand]);
 
   const value = useMemo<RoutineContextValue>(
     () => ({

@@ -14,7 +14,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { soundEngine } from '../audio';
-import { MOOD_OPTIONS, getLocalDateKey } from '../data/defaultRoutines';
+import { useBrand } from '../brand';
+import { getLocalDateKey } from '../data/defaultRoutines';
 import { CalmButton, GlassCard, RitualProgressRing } from '../components/ui';
 import { useRoutines } from '../state/RoutineContext';
 import {
@@ -35,12 +36,6 @@ export interface RhythmSheetProps {
 }
 
 const DAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
-
-const PERIOD_SHORT_LABELS: Record<RoutinePeriod, string> = {
-  morning: 'Morning',
-  afternoon: 'Afternoon',
-  evening: 'Evening',
-};
 
 function CloseIcon({ color }: { color: string }): React.ReactElement {
   return (
@@ -80,6 +75,7 @@ export function RhythmSheet({
   onClose,
 }: RhythmSheetProps): React.ReactElement {
   const insets = useSafeAreaInsets();
+  const brand = useBrand();
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -190,8 +186,11 @@ export function RhythmSheet({
 
   const moodInfo = useMemo(() => {
     if (!todayCheckin.mood) return null;
-    return MOOD_OPTIONS.find((item) => item.key === todayCheckin.mood) ?? null;
-  }, [todayCheckin.mood]);
+    return (
+      brand.copy.moodOptions.find((item) => item.key === todayCheckin.mood) ??
+      null
+    );
+  }, [brand.copy.moodOptions, todayCheckin.mood]);
 
   const userDisplayLabel =
     user?.displayName?.trim() ||
@@ -282,7 +281,7 @@ export function RhythmSheet({
                   { color: theme.colors.textPrimary },
                 ]}
               >
-                Gentle Rhythm
+                {brand.copy.rhythmSheetTitle}
               </Text>
               <Text
                 style={[
@@ -291,10 +290,10 @@ export function RhythmSheet({
                 ]}
               >
                 {rhythmDaysCount === 0
-                  ? 'Every quiet step lights a lantern.'
-                  : `${rhythmDaysCount} rhythm ${
+                  ? brand.copy.rhythmSheetSubtitle
+                  : `${rhythmDaysCount} ${
                       rhythmDaysCount === 1 ? 'day' : 'days'
-                    } tended — always welcome back.`}
+                    } tended — ${brand.copy.rhythmSheetSubtitle.toLowerCase()}.`}
               </Text>
             </View>
             <Pressable
@@ -457,7 +456,7 @@ export function RhythmSheet({
                     key={period}
                     onPress={() => handleJumpPeriod(period)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Switch to ${PERIOD_SHORT_LABELS[period]} routine`}
+                    accessibilityLabel={`Switch to ${brand.copy.periodLabels[period]} routine`}
                     style={({ pressed }) => [
                       styles.ringCard,
                       {
@@ -497,7 +496,7 @@ export function RhythmSheet({
                         { color: theme.colors.textPrimary, marginTop: 6 },
                       ]}
                     >
-                      {PERIOD_SHORT_LABELS[period]}
+                      {brand.copy.periodLabels[period]}
                     </Text>
                   </Pressable>
                 );
@@ -651,8 +650,7 @@ export function RhythmSheet({
                         { color: theme.colors.textSecondary },
                       ]}
                     >
-                      Keep your custom routines and daily check-ins safely
-                      synced whenever you return.
+                      {brand.copy.syncSignInPrompt}
                     </Text>
                     <CalmButton
                       label="Sign in with Google"

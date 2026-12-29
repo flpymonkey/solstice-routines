@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "brand": "selah",
+  "fps": 24,
+  "durationSeconds": 8,
+  "frames": 192,
+  "width": 540,
+  "height": 960,
+  "scenes": [
+    {
+      "key": "prayer",
+      "period": "morning",
+      "title": "Morning Chapel Archway",
+      "defaultHabitTitle": "Morning prayer & stillness",
+      "palette": {
+        "shadow": "#3E3024",
+        "mid": "#B6956A",
+        "mist": "#F2E2C4",
+        "light": "#FFF6E1",
+        "sky": "#F5E9D3"
+      },
+      "parallaxAmp": 0.014,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.34, 0.28],
+      "lightColor": [1.0, 0.9, 0.68],
+      "lightIntensity": 0.34,
+      "lightFlicker": 0.06,
+      "particles": {
+        "type": "dust",
+        "count": 26,
+        "color": [1.0, 0.94, 0.78],
+        "speed": 0.18,
+        "opacity": 0.42
+      },
+      "scrimTop": "rgba(255,246,225,0.18)",
+      "scrimBottom": "rgba(62,48,36,0.28)",
+      "scrimColor": "rgba(245,233,211,0.10)"
+    },
+    {
+      "key": "scripture",
+      "period": "morning",
+      "title": "Sunlit Open Scripture",
+      "defaultHabitTitle": "Read & dwell in Scripture",
+      "palette": {
+        "shadow": "#2E241C",
+        "mid": "#8D7A63",
+        "mist": "#D8C9B0",
+        "light": "#FFF4DE",
+        "sky": "#ECE2CE"
+      },
+      "parallaxAmp": 0.01,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.16, 0.34],
+      "lightColor": [1.0, 0.91, 0.72],
+      "lightIntensity": 0.32,
+      "lightFlicker": 0.06,
+      "particles": {
+        "type": "dust",
+        "count": 24,
+        "color": [1.0, 0.94, 0.8],
+        "speed": 0.16,
+        "opacity": 0.38
+      },
+      "scrimTop": "rgba(46,36,28,0.20)",
+      "scrimBottom": "rgba(46,36,28,0.30)",
+      "scrimColor": "rgba(216,201,176,0.08)"
+    },
+    {
+      "key": "olive",
+      "period": "afternoon",
+      "title": "Golden Olive Grove",
+      "defaultHabitTitle": "Midday Sabbath pause",
+      "palette": {
+        "shadow": "#312E22",
+        "mid": "#848B69",
+        "mist": "#E8DFC4",
+        "light": "#FFF5DB",
+        "sky": "#EFE4C8"
+      },
+      "parallaxAmp": 0.015,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.72, 0.22],
+      "lightColor": [1.0, 0.92, 0.74],
+      "lightIntensity": 0.28,
+      "lightFlicker": 0.05,
+      "particles": {
+        "type": "pollen",
+        "count": 26,
+        "color": [1.0, 0.95, 0.78],
+        "speed": 0.2,
+        "opacity": 0.42
+      },
+      "scrimTop": "rgba(239,228,200,0.16)",
+      "scrimBottom": "rgba(49,46,34,0.26)",
+      "scrimColor": "rgba(232,223,196,0.08)"
+    },
+    {
+      "key": "examen",
+      "period": "evening",
+      "title": "Evening Examen Window",
+      "defaultHabitTitle": "Evening Examen & gratitude",
+      "palette": {
+        "shadow": "#121526",
+        "mid": "#343B5C",
+        "mist": "#54587A",
+        "light": "#F7BC66",
+        "sky": "#1F2A4A"
+      },
+      "parallaxAmp": 0.009,
+      "breezeDir": 1,
+      "hasWater": false,
+      "waterYRange": [0, 0],
+      "lightPos": [0.35, 0.675],
+      "lightColor": [1.0, 0.74, 0.38],
+      "lightIntensity": 0.4,
+      "lightFlicker": 0.24,
+      "particles": {
+        "type": "dust",
+        "count": 18,
+        "color": [0.95, 0.92, 0.84],
+        "speed": 0.12,
+        "opacity": 0.24
+      },
+      "scrimTop": "rgba(18,21,38,0.24)",
+      "scrimBottom": "rgba(18,21,38,0.34)",
+      "scrimColor": "rgba(31,42,74,0.10)"
+    }
+  ]
+}

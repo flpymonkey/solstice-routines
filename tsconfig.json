@@ -5,7 +5,12 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@brand": ["./brands/solstice/index.ts"],
+      "@brand/*": ["./brands/solstice/*"]
+    }
   },
   "include": [
     "**/*.ts",
@@ -15,6 +20,7 @@
     "node_modules",
     "dist",
     "web-build",
-    "pipeline"
+    "pipeline",
+    "flpymonkey"
   ]
 }

@@ -32,6 +32,29 @@ PLATES_DIR = PIPELINE_DIR / "plates"
 AUX_MAPS_DIR = PIPELINE_DIR / "aux_maps"
 
 
+def resolve_brand_paths(brand: str | None = None) -> dict[str, Path]:
+    """Resolve pipeline & output directories for a brand (default/solstice or custom brand)."""
+    slug = (brand or "").strip().lower()
+    if not slug or slug == "solstice":
+        return {
+            "scenes_json": DEFAULT_SCENES_JSON,
+            "plates_dir": PLATES_DIR,
+            "aux_dir": AUX_MAPS_DIR,
+            "stills_dir": PIPELINE_DIR / "stills",
+            "assets_dir": PROJECT_ROOT / "assets" / "scenes",
+            "report_path": PROJECT_ROOT / "docs" / "scene-qa-report.md",
+        }
+    brand_pipe = PIPELINE_DIR / "brands" / slug
+    return {
+        "scenes_json": brand_pipe / "scenes.json",
+        "plates_dir": brand_pipe / "plates",
+        "aux_dir": brand_pipe / "aux_maps",
+        "stills_dir": brand_pipe / "stills",
+        "assets_dir": PROJECT_ROOT / "brands" / slug / "scenes",
+        "report_path": brand_pipe / "qa-report.md",
+    }
+
+
 def load_scenes_config(scenes_json: Path = DEFAULT_SCENES_JSON) -> dict[str, Any]:
     """Load and normalize top-level defaults from pipeline/scenes.json."""
     if not scenes_json.exists():
@@ -262,6 +285,8 @@ def bake_scene_aux(
 def bake_all(
     scenes_json: Path = DEFAULT_SCENES_JSON,
     only_keys: Iterable[str] | None = None,
+    plates_dir: Path = PLATES_DIR,
+    aux_dir: Path = AUX_MAPS_DIR,
 ) -> list[Path]:
     """Bake auxiliary maps for all (or selected) scenes in scenes.json."""
     config = load_scenes_config(scenes_json)
@@ -274,7 +299,7 @@ def bake_all(
         key = scene["key"]
         if selected is not None and key not in selected:
             continue
-        out_path = bake_scene_aux(scene, width=width, height=height)
+        out_path = bake_scene_aux(scene, width=width, height=height, plates_dir=plates_dir, aux_dir=aux_dir)
         print(f"[aux] baked {key:<18} -> {out_path.relative_to(PROJECT_ROOT)}")
         outputs.append(out_path)
 
@@ -288,12 +313,18 @@ def bake_all(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Bake 2.5D RGB auxiliary maps for Solstice scenes.")
+    parser = argparse.ArgumentParser(description="Bake 2.5D RGB auxiliary maps for Solstice/brand scenes.")
+    parser.add_argument(
+        "--brand",
+        type=str,
+        default="",
+        help="Optional brand slug (e.g. 'selah') using pipeline/brands/<brand>/.",
+    )
     parser.add_argument(
         "--scenes-json",
         type=Path,
-        default=DEFAULT_SCENES_JSON,
-        help="Path to scenes.json manifest.",
+        default=None,
+        help="Path to scenes.json manifest (overrides --brand default).",
     )
     parser.add_argument(
         "--only",
@@ -306,8 +337,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    paths = resolve_brand_paths(args.brand)
+    scenes_json = args.scenes_json or paths["scenes_json"]
     only = [k.strip() for k in args.only.split(",") if k.strip()] or None
-    bake_all(scenes_json=args.scenes_json, only_keys=only)
+    bake_all(
+        scenes_json=scenes_json,
+        only_keys=only,
+        plates_dir=paths["plates_dir"],
+        aux_dir=paths["aux_dir"],
+    )
     return 0
 
 

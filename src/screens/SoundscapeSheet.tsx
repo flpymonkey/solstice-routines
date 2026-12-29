@@ -17,6 +17,7 @@ import {
   type AmbientPeriod,
   type SfxName,
 } from '../audio';
+import { useBrand } from '../brand';
 import { AmbientIcon } from '../components/art';
 import { CalmButton, CalmSwitch, GlassCard } from '../components/ui';
 import {
@@ -29,45 +30,19 @@ import {
   useReducedMotion,
   useTheme,
 } from '../theme';
+import type { AmbientSoundKey } from '../types/routine';
 
 export interface SoundscapeSheetProps {
   visible: boolean;
   onClose: () => void;
 }
 
-interface SoundscapeOption {
-  id: AmbientPeriod | 'off';
-  title: string;
-  description: string;
-  badge: string;
-}
-
-const SOUNDSCAPE_OPTIONS: readonly SoundscapeOption[] = [
-  {
-    id: 'morning',
-    title: 'Dawn Chorus',
-    description: 'Warm sunlit breeze and gentle morning birdsong',
-    badge: 'Morning',
-  },
-  {
-    id: 'afternoon',
-    title: 'Sunlit Meadow',
-    description: 'Open sky air and soft rustling leaves',
-    badge: 'Afternoon',
-  },
-  {
-    id: 'evening',
-    title: 'Velvet Twilight',
-    description: 'Deep harmonic calm for evening rest',
-    badge: 'Evening',
-  },
-  {
-    id: 'off',
-    title: 'Silence',
-    description: 'Pure quiet stillness with no ambient audio',
-    badge: 'Quiet',
-  },
-] as const;
+const AMBIENT_DESCRIPTIONS: Record<AmbientSoundKey, string> = {
+  morning: 'Warm sunlit breeze and gentle morning birdsong',
+  afternoon: 'Open sky air and soft rustling leaves',
+  evening: 'Deep harmonic calm for evening rest',
+  off: 'Pure quiet stillness with no ambient audio',
+};
 
 const VOLUME_PRESETS: ReadonlyArray<{ label: string; value: number }> = [
   { label: 'Soft', value: 0.25 },
@@ -131,6 +106,7 @@ export function SoundscapeSheet({
   onClose,
 }: SoundscapeSheetProps): React.ReactElement {
   const insets = useSafeAreaInsets();
+  const brand = useBrand();
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -341,12 +317,12 @@ export function SoundscapeSheet({
             </Text>
 
             <View style={styles.optionList}>
-              {SOUNDSCAPE_OPTIONS.map((option) => {
-                const isSelected = selectedAmbient === option.id;
+              {brand.copy.ambientChoices.map((choice) => {
+                const isSelected = selectedAmbient === choice.key;
                 return (
                   <Pressable
-                    key={option.id}
-                    onPress={() => handleSelectAmbient(option.id)}
+                    key={choice.key}
+                    onPress={() => handleSelectAmbient(choice.key)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
                     style={({ pressed }) => [
@@ -374,7 +350,7 @@ export function SoundscapeSheet({
                       ]}
                     >
                       <AmbientIcon
-                        name={option.id}
+                        name={choice.key}
                         size={20}
                         color={
                           isSelected
@@ -392,9 +368,9 @@ export function SoundscapeSheet({
                             { color: theme.colors.textPrimary },
                           ]}
                         >
-                          {option.title}
+                          {choice.label}
                         </Text>
-                        {isSelected && option.id !== 'off' ? (
+                        {isSelected && choice.key !== 'off' ? (
                           <View
                             style={[
                               styles.playingBadge,
@@ -421,7 +397,7 @@ export function SoundscapeSheet({
                           { color: theme.colors.textSecondary },
                         ]}
                       >
-                        {option.description}
+                        {AMBIENT_DESCRIPTIONS[choice.key]}
                       </Text>
                     </View>
                   </Pressable>

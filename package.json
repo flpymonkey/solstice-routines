@@ -5,13 +5,23 @@
   "main": "index.ts",
   "scripts": {
     "start": "node server.js",
-    "build": "npx expo export --platform web",
+    "build": "node scripts/build-flavor.js solstice",
+    "build:flavor": "node scripts/build-flavor.js",
+    "build:solstice": "node scripts/build-flavor.js solstice",
+    "build:selah": "node scripts/build-flavor.js selah",
+    "build:all": "node scripts/build-flavor.js solstice && node scripts/build-flavor.js selah",
+    "start:solstice": "APP_FLAVOR=solstice node server.js",
+    "start:selah": "APP_FLAVOR=selah node server.js",
     "expo:start": "npx expo start",
     "ios": "npx expo start --ios",
+    "ios:selah": "APP_FLAVOR=selah npx expo start --ios",
     "web": "npx expo start --web",
+    "web:selah": "APP_FLAVOR=selah npx expo start --web",
     "typecheck": "npx tsc --noEmit",
     "scenes:build": "python3 pipeline/build_scenes.py --workers 4 && mkdir -p public/scenes && cp assets/scenes/*.mp4 assets/scenes/*.webp public/scenes/",
-    "scenes:qa": "python3 pipeline/qa_gate.py"
+    "scenes:build:selah": "python3 pipeline/build_scenes.py --brand selah --workers 4",
+    "scenes:qa": "python3 pipeline/qa_gate.py",
+    "scenes:qa:selah": "python3 pipeline/qa_gate.py --brand selah"
   },
   "dependencies": {
     "@expo/metro-runtime": "~4.0.0",

@@ -16,12 +16,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Line } from 'react-native-svg';
 import { soundEngine } from '../audio';
+import { useBrand } from '../brand';
 import {
-  HABIT_ICON_KEYS,
   HABIT_ICON_LABELS,
   HabitIcon,
   getSceneDescriptor,
-  getSceneMedia,
 } from '../components/art';
 import {
   CalmButton,
@@ -29,10 +28,6 @@ import {
   HabitCard,
   TimePeriodTabs,
 } from '../components/ui';
-import {
-  HABIT_TEMPLATES,
-  createDefaultRoutines,
-} from '../data/defaultRoutines';
 import { useRoutines } from '../state/RoutineContext';
 import {
   MOTION,
@@ -46,10 +41,10 @@ import {
   useTheme,
 } from '../theme';
 import type {
-  AmbientSoundKey,
   HabitIconKey,
   HabitItem,
   RoutinePeriod,
+  ScripturePassage,
 } from '../types/routine';
 
 export interface CustomizeRoutineModalProps {
@@ -63,25 +58,9 @@ const REMINDER_PRESETS: Record<RoutinePeriod, readonly string[]> = {
   evening: ['20:30', '21:15', '22:00', '22:30'],
 };
 
-const AMBIENT_CHOICES: ReadonlyArray<{
-  key: AmbientSoundKey;
-  label: string;
-}> = [
-  { key: 'morning', label: 'Morning Dawn' },
-  { key: 'afternoon', label: 'Afternoon Meadow' },
-  { key: 'evening', label: 'Evening Twilight' },
-  { key: 'off', label: 'Silence' },
-] as const;
-
 const DURATION_PRESETS: readonly number[] = [
   1, 2, 3, 4, 5, 6, 8, 10, 15, 20,
 ] as const;
-
-const PERIOD_NAMES: Record<RoutinePeriod, string> = {
-  morning: 'Morning',
-  afternoon: 'Afternoon',
-  evening: 'Evening',
-};
 
 function formatReminderLabel(hhmm: string): string {
   const [hStr, mStr] = hhmm.split(':');
@@ -123,6 +102,7 @@ export function CustomizeRoutineModal({
 }: CustomizeRoutineModalProps): React.ReactElement {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const brand = useBrand();
   const { theme } = useTheme();
   const reducedMotion = useReducedMotion();
   const isWideViewport = width >= 600;
@@ -156,7 +136,11 @@ export function CustomizeRoutineModal({
   const [habitTitle, setHabitTitle] = useState<string>('');
   const [habitCue, setHabitCue] = useState<string>('');
   const [habitDuration, setHabitDuration] = useState<number>(3);
-  const [habitIcon, setHabitIcon] = useState<HabitIconKey>('sparkle');
+  const [habitIcon, setHabitIcon] = useState<HabitIconKey>(
+    brand.iconKeys[0] ?? 'sparkle'
+  );
+  const [habitVerseRef, setHabitVerseRef] = useState<string>('');
+  const [habitVerseText, setHabitVerseText] = useState<string>('');
   const [routineTitleDraft, setRoutineTitleDraft] = useState<string>(
     routine.title
   );
@@ -174,8 +158,23 @@ export function CustomizeRoutineModal({
     string | null
   >(null);
 
-  const defaultIconForPeriod = (period: RoutinePeriod): HabitIconKey =>
-    period === 'morning' ? 'sun' : period === 'afternoon' ? 'leaf' : 'moon';
+  const defaultIconForPeriod = (period: RoutinePeriod): HabitIconKey => {
+    const preferred: HabitIconKey =
+      period === 'morning'
+        ? brand.iconKeys.includes('prayer')
+          ? 'prayer'
+          : 'sun'
+        : period === 'afternoon'
+        ? brand.iconKeys.includes('olive')
+          ? 'olive'
+          : 'leaf'
+        : brand.iconKeys.includes('examen')
+        ? 'examen'
+        : 'moon';
+    return brand.iconKeys.includes(preferred)
+      ? preferred
+      : brand.iconKeys[0] ?? 'sparkle';
+  };
 
   const showLimitNotice = (): void => {
     setLimitNotice('Maximum 25 steps per routine');
@@ -254,6 +253,8 @@ export function CustomizeRoutineModal({
     setHabitCue('');
     setHabitDuration(3);
     setHabitIcon(defaultIconForPeriod(activePeriod));
+    setHabitVerseRef('');
+    setHabitVerseText('');
     setUndoEntry(null);
     setRecentlyAddedTemplateId(null);
     setLimitNotice(null);
@@ -261,6 +262,7 @@ export function CustomizeRoutineModal({
       clearTimeout(addedTimerRef.current);
       addedTimerRef.current = null;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePeriod, visible]);
 
   // Sync buffered routine title & subtitle drafts whenever period/visibility/routine meta resets.
@@ -275,7 +277,7 @@ export function CustomizeRoutineModal({
     const resolvedTitle =
       trimmedTitle.length > 0
         ? trimmedTitle
-        : createDefaultRoutines()[targetPeriod].title;
+        : brand.createDefaultRoutines()[targetPeriod].title;
     const trimmedSubtitle = routineSubtitleDraft.trim();
 
     if (resolvedTitle !== routineTitleDraft) {
@@ -318,8 +320,10 @@ export function CustomizeRoutineModal({
 
   const periodTemplates = useMemo(
     () =>
-      HABIT_TEMPLATES.filter((tpl) => tpl.recommendedPeriod === activePeriod),
-    [activePeriod]
+      brand.habitTemplates.filter(
+        (tpl) => tpl.recommendedPeriod === activePeriod
+      ),
+    [activePeriod, brand.habitTemplates]
   );
 
   const existingTitleSet = useMemo(
@@ -331,13 +335,30 @@ export function CustomizeRoutineModal({
   );
 
   const selectedScene = useMemo(
-    () => getSceneDescriptor(habitIcon),
-    [habitIcon]
+    () => brand.scenes[habitIcon] ?? getSceneDescriptor(habitIcon),
+    [brand.scenes, habitIcon]
   );
   const selectedSceneMedia = useMemo(
-    () => getSceneMedia(habitIcon),
-    [habitIcon]
+    () => brand.getSceneMedia(habitIcon),
+    [brand, habitIcon]
   );
+
+  const quickPickVerses = useMemo(
+    () => (brand.verseLibrary ?? []).slice(0, 5),
+    [brand.verseLibrary]
+  );
+
+  const buildScriptureDraft = (): ScripturePassage | undefined => {
+    if (!brand.features.scripture) return undefined;
+    const refTrim = habitVerseRef.trim();
+    const textTrim = habitVerseText.trim();
+    if (!refTrim && !textTrim) return undefined;
+    return {
+      reference: refTrim || 'Scripture',
+      text: textTrim || refTrim,
+      translation: 'BSB',
+    };
+  };
 
   const handleStartEditHabit = (habit: HabitItem): void => {
     void soundEngine.playSfx('tap_wood');
@@ -346,6 +367,8 @@ export function CustomizeRoutineModal({
     setHabitCue(habit.cue);
     setHabitDuration(habit.durationMinutes);
     setHabitIcon(habit.icon);
+    setHabitVerseRef(habit.scripture?.reference ?? '');
+    setHabitVerseText(habit.scripture?.text ?? '');
     setLimitNotice(null);
     if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
     scrollTimerRef.current = setTimeout(() => {
@@ -363,12 +386,15 @@ export function CustomizeRoutineModal({
     setHabitCue('');
     setHabitDuration(3);
     setHabitIcon(defaultIconForPeriod(activePeriod));
+    setHabitVerseRef('');
+    setHabitVerseText('');
     setLimitNotice(null);
   };
 
   const handleSubmitHabit = (): void => {
     const trimmed = habitTitle.trim();
     if (!trimmed) return;
+    const scriptureDraft = buildScriptureDraft();
 
     if (editingHabitId) {
       updateHabit(activePeriod, editingHabitId, {
@@ -376,11 +402,14 @@ export function CustomizeRoutineModal({
         cue: habitCue.trim(),
         durationMinutes: habitDuration,
         icon: habitIcon,
+        ...(brand.features.scripture ? { scripture: scriptureDraft } : {}),
       });
       setEditingHabitId(null);
       setHabitTitle('');
       setHabitCue('');
       setHabitDuration(3);
+      setHabitVerseRef('');
+      setHabitVerseText('');
       setLimitNotice(null);
     } else {
       const created = addHabit(activePeriod, {
@@ -388,6 +417,7 @@ export function CustomizeRoutineModal({
         cue: habitCue.trim(),
         durationMinutes: habitDuration,
         icon: habitIcon,
+        ...(scriptureDraft ? { scripture: scriptureDraft } : {}),
       });
       if (!created) {
         void soundEngine.playSfx('gentle_undo');
@@ -398,6 +428,8 @@ export function CustomizeRoutineModal({
       setHabitTitle('');
       setHabitCue('');
       setHabitDuration(3);
+      setHabitVerseRef('');
+      setHabitVerseText('');
       setLimitNotice(null);
     }
   };
@@ -420,6 +452,8 @@ export function CustomizeRoutineModal({
       setHabitTitle('');
       setHabitCue('');
       setHabitDuration(3);
+      setHabitVerseRef('');
+      setHabitVerseText('');
     }
   };
 
@@ -437,13 +471,14 @@ export function CustomizeRoutineModal({
   };
 
   const handleQuickAddTemplate = (templateId: string): void => {
-    const tpl = HABIT_TEMPLATES.find((item) => item.id === templateId);
+    const tpl = brand.habitTemplates.find((item) => item.id === templateId);
     if (!tpl) return;
     const created = addHabit(activePeriod, {
       title: tpl.title,
       cue: tpl.cue,
       durationMinutes: tpl.durationMinutes,
       icon: tpl.icon,
+      ...(tpl.scripture ? { scripture: tpl.scripture } : {}),
     });
     if (!created) {
       void soundEngine.playSfx('gentle_undo');
@@ -469,6 +504,8 @@ export function CustomizeRoutineModal({
     setHabitCue('');
     setHabitDuration(3);
     setHabitIcon(defaultIconForPeriod(activePeriod));
+    setHabitVerseRef('');
+    setHabitVerseText('');
     setLimitNotice(null);
     if (addedTimerRef.current) {
       clearTimeout(addedTimerRef.current);
@@ -552,7 +589,7 @@ export function CustomizeRoutineModal({
                     { color: theme.colors.textPrimary },
                   ]}
                 >
-                  Customize Routine
+                  {brand.copy.customizeSheetTitle}
                 </Text>
                 <Text
                   style={[
@@ -560,7 +597,7 @@ export function CustomizeRoutineModal({
                     { color: theme.colors.textSecondary },
                   ]}
                 >
-                  Shape each horizon to fit your natural rhythm
+                  {brand.copy.customizeSheetSubtitle}
                 </Text>
               </View>
               <Pressable
@@ -708,6 +745,7 @@ export function CustomizeRoutineModal({
                           cue={habit.cue}
                           durationMinutes={habit.durationMinutes}
                           icon={habit.icon}
+                          scripture={habit.scripture}
                           editMode
                           canMoveUp={index > 0}
                           canMoveDown={index < routine.habits.length - 1}
@@ -910,8 +948,10 @@ export function CustomizeRoutineModal({
                       Icon
                     </Text>
                     <View style={styles.iconGrid}>
-                      {HABIT_ICON_KEYS.map((iconKey) => {
+                      {brand.iconKeys.map((iconKey) => {
                         const active = habitIcon === iconKey;
+                        const label =
+                          brand.iconLabels[iconKey] ?? HABIT_ICON_LABELS[iconKey];
                         return (
                           <Pressable
                             key={iconKey}
@@ -920,7 +960,7 @@ export function CustomizeRoutineModal({
                               setHabitIcon(iconKey);
                             }}
                             accessibilityRole="button"
-                            accessibilityLabel={HABIT_ICON_LABELS[iconKey]}
+                            accessibilityLabel={label}
                             accessibilityState={{ selected: active }}
                             style={({ pressed }) => [
                               styles.iconCell,
@@ -957,7 +997,7 @@ export function CustomizeRoutineModal({
                                 },
                               ]}
                             >
-                              {HABIT_ICON_LABELS[iconKey]}
+                              {label}
                             </Text>
                           </Pressable>
                         );
@@ -1012,11 +1052,150 @@ export function CustomizeRoutineModal({
                     </View>
                   </View>
 
+                  {/* Optional Paired Bible Verse Picker (Scripture-enabled brands only) */}
+                  {brand.features.scripture ? (
+                    <View style={styles.fieldGroup}>
+                      <View style={styles.verseHeaderRow}>
+                        <Text
+                          style={[
+                            typography.labelMedium,
+                            { color: theme.colors.textSecondary },
+                          ]}
+                        >
+                          {brand.copy.habitVersePickerLabel ??
+                            'Paired Bible verse (optional)'}
+                        </Text>
+                        {habitVerseRef.trim().length > 0 ||
+                        habitVerseText.trim().length > 0 ? (
+                          <Pressable
+                            onPress={() => {
+                              void soundEngine.playSfx('tap_wood');
+                              setHabitVerseRef('');
+                              setHabitVerseText('');
+                            }}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel="Clear paired verse"
+                          >
+                            <Text
+                              style={[
+                                typography.caption,
+                                {
+                                  color: theme.colors.accentPrimary,
+                                  fontWeight: '600',
+                                },
+                              ]}
+                            >
+                              Clear
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+
+                      {quickPickVerses.length > 0 ? (
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={styles.verseChipScroll}
+                        >
+                          {quickPickVerses.map((passage) => {
+                            const selected =
+                              habitVerseRef.trim().toLowerCase() ===
+                              passage.reference.trim().toLowerCase();
+                            return (
+                              <Pressable
+                                key={passage.reference}
+                                onPress={() => {
+                                  void soundEngine.playSfx('tap_wood');
+                                  setHabitVerseRef(passage.reference);
+                                  setHabitVerseText(passage.text);
+                                }}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected }}
+                                style={({ pressed }) => [
+                                  styles.verseChip,
+                                  {
+                                    backgroundColor: selected
+                                      ? theme.colors.accentSoft
+                                      : theme.colors.surfaceCardSubtle,
+                                    borderColor: selected
+                                      ? theme.colors.accentPrimary
+                                      : theme.colors.borderSubtle,
+                                    opacity: pressed ? 0.85 : 1,
+                                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    typography.caption,
+                                    {
+                                      color: selected
+                                        ? theme.colors.accentPrimary
+                                        : theme.colors.textPrimary,
+                                      fontWeight: selected ? '600' : '500',
+                                    },
+                                  ]}
+                                >
+                                  {passage.reference}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </ScrollView>
+                      ) : null}
+
+                      <TextInput
+                        value={habitVerseRef}
+                        onChangeText={setHabitVerseRef}
+                        placeholder={
+                          brand.copy.habitVersePlaceholderRef ?? 'e.g. Psalm 23:2'
+                        }
+                        placeholderTextColor={theme.colors.textMuted}
+                        accessibilityLabel="Bible verse reference"
+                        maxLength={60}
+                        style={[
+                          styles.input,
+                          typography.bodyRegular,
+                          {
+                            color: theme.colors.textPrimary,
+                            backgroundColor: theme.colors.surfaceCardSubtle,
+                            borderColor: theme.colors.borderSubtle,
+                          },
+                        ]}
+                      />
+
+                      <TextInput
+                        value={habitVerseText}
+                        onChangeText={setHabitVerseText}
+                        placeholder={
+                          brand.copy.habitVersePlaceholderText ??
+                          'Short verse to dwell on during this practice...'
+                        }
+                        placeholderTextColor={theme.colors.textMuted}
+                        accessibilityLabel="Bible verse text"
+                        multiline
+                        textAlignVertical="top"
+                        maxLength={220}
+                        style={[
+                          styles.input,
+                          styles.cueMultilineInput,
+                          typography.bodyRegular,
+                          {
+                            color: theme.colors.textPrimary,
+                            backgroundColor: theme.colors.surfaceCardSubtle,
+                            borderColor: theme.colors.borderSubtle,
+                          },
+                        ]}
+                      />
+                    </View>
+                  ) : null}
+
                   <CalmButton
                     label={
                       editingHabitId
                         ? 'Save Step Changes'
-                        : `Add to ${PERIOD_NAMES[activePeriod]}`
+                        : `Add to ${brand.copy.periodLabels[activePeriod]}`
                     }
                     onPress={handleSubmitHabit}
                     variant="primary"
@@ -1271,7 +1450,7 @@ export function CustomizeRoutineModal({
                     Preferred Ambient Soundscape
                   </Text>
                   <View style={styles.chipRow}>
-                    {AMBIENT_CHOICES.map((choice) => {
+                    {brand.copy.ambientChoices.map((choice) => {
                       const active = routine.ambientSound === choice.key;
                       return (
                         <Pressable
@@ -1334,8 +1513,8 @@ export function CustomizeRoutineModal({
                       },
                     ]}
                   >
-                    Restore default {PERIOD_NAMES[activePeriod].toLowerCase()}{' '}
-                    routine
+                    Restore default{' '}
+                    {brand.copy.periodLabels[activePeriod].toLowerCase()} routine
                   </Text>
                 </Pressable>
               </View>
@@ -1603,6 +1782,23 @@ const styles = StyleSheet.create({
   scenePreviewText: {
     flex: 1,
     gap: 2,
+  },
+  verseHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  verseChipScroll: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 2,
+  },
+  verseChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    borderWidth: 1,
   },
   restoreRow: {
     alignItems: 'center',

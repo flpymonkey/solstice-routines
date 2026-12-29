@@ -19,17 +19,20 @@ import {
   where,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { activeBrand } from '../brand';
 import {
   AmbientSoundKey,
   DailyCheckin,
   FirestoreCheckinDoc,
   FirestoreRoutineDoc,
+  HABIT_ICON_KEYS,
   HabitIconKey,
   HabitItem,
   MoodKey,
   ROUTINE_PERIODS,
   RoutineConfig,
   RoutinePeriod,
+  ScripturePassage,
 } from '../types/routine';
 
 export enum OperationType {
@@ -83,20 +86,25 @@ const VALID_MOODS = new Set<string>([
   'rested',
   '',
 ]);
-const VALID_ICONS = new Set<string>([
-  'water',
-  'sun',
-  'stretch',
-  'breath',
-  'tea',
-  'journal',
-  'walk',
-  'book',
-  'sparkle',
-  'moon',
-  'leaf',
-  'music',
-]);
+const VALID_ICONS = new Set<string>(HABIT_ICON_KEYS);
+
+const CURRENT_APP_ID = activeBrand.meta.id;
+
+function getRoutineDocId(uid: string, period: RoutinePeriod, appId: string = CURRENT_APP_ID): string {
+  return appId === 'solstice' ? `${uid}_${period}` : `${uid}_${appId}_${period}`;
+}
+
+function getCheckinDocId(uid: string, dateKey: string, appId: string = CURRENT_APP_ID): string {
+  return appId === 'solstice' ? `${uid}_${dateKey}` : `${uid}_${appId}_${dateKey}`;
+}
+
+function matchesCurrentApp(data: Record<string, unknown>, appId: string = CURRENT_APP_ID): boolean {
+  const docAppId =
+    typeof data.appId === 'string' && data.appId.trim().length > 0
+      ? data.appId.trim()
+      : 'solstice';
+  return docAppId === appId;
+}
 
 const hasValidConfig = Boolean(
   firebaseConfig &&
@@ -238,8 +246,7 @@ export async function signInWithGoogle(): Promise<AuthSignInResult> {
         user: null,
         status: 'popup_blocked',
         openUrl: getBrowserUrl(),
-        message:
-          'Pop-up sign-in was blocked in this view. Open Solstice in a full browser tab to sign in.',
+        message: `Pop-up sign-in was blocked in this view. Open ${activeBrand.meta.name} in a full browser tab to sign in.`,
       };
     }
 
@@ -272,35 +279,57 @@ export function subscribeAuthState(
 
 function sanitizeReminderTime(value: string): string {
   const trimmed = value.trim();
-  if (/^[0-2][0-9]:[0-5][0-9]$/.test(trimmed)) {
-    const hours = Number(trimmed.slice(0, 2));
-    if (hours >= 0 && hours <= 23) {
-      return trimmed;
-    }
+  if (/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(trimmed)) {
+    return trimmed;
   }
   return '07:15';
 }
 
+function sanitizeScripture(value: unknown): ScripturePassage | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const raw = value as Record<string, unknown>;
+  const reference =
+    typeof raw.reference === 'string' ? raw.reference.trim().slice(0, 80) : '';
+  const text =
+    typeof raw.text === 'string' ? raw.text.trim().slice(0, 400) : '';
+  if (!reference || !text) return undefined;
+  const translation =
+    typeof raw.translation === 'string' && raw.translation.trim().length > 0
+      ? raw.translation.trim().slice(0, 24)
+      : undefined;
+  return translation ? { reference, text, translation } : { reference, text };
+}
+
 function sanitizeHabit(habit: HabitItem, index: number): HabitItem {
+  const fallbackIcon = activeBrand.iconKeys[0] ?? 'sparkle';
   const icon: HabitIconKey = VALID_ICONS.has(habit.icon)
     ? habit.icon
-    : 'sparkle';
+    : fallbackIcon;
   const duration = Number.isFinite(habit.durationMinutes)
     ? Math.max(1, Math.min(60, Math.round(habit.durationMinutes)))
     : 3;
+  const scripture = sanitizeScripture(habit.scripture);
 
-  return {
+  const sanitized: HabitItem = {
     id: (habit.id || `habit-${index + 1}`).slice(0, 64),
     title: (habit.title || 'Mindful pause').trim().slice(0, 80),
     cue: (habit.cue || '').trim().slice(0, 140),
     durationMinutes: duration,
     icon,
   };
+  if (scripture) {
+    sanitized.scripture = scripture;
+  }
+  return sanitized;
 }
 
 function normalizeRoutineDoc(
   data: Record<string, unknown>
 ): RoutineConfig | null {
+  if (!matchesCurrentApp(data)) {
+    return null;
+  }
+
   const period = String(data.period ?? '');
   if (!VALID_PERIODS.has(period)) {
     return null;
@@ -317,7 +346,8 @@ function normalizeRoutineDoc(
           title: String(item.title ?? 'Mindful pause'),
           cue: String(item.cue ?? ''),
           durationMinutes: Number(item.durationMinutes ?? 3),
-          icon: (String(item.icon ?? 'sparkle') as HabitIconKey),
+          icon: String(item.icon ?? 'sparkle') as HabitIconKey,
+          scripture: sanitizeScripture(item.scripture),
         },
         idx
       )
@@ -328,7 +358,9 @@ function normalizeRoutineDoc(
     ? (rawAmbient as AmbientSoundKey)
     : (period as AmbientSoundKey);
 
-  return {
+  const routineScripture = sanitizeScripture(data.scripture);
+
+  const normalized: RoutineConfig = {
     period: period as RoutinePeriod,
     title: String(data.title ?? 'Daily Ritual').slice(0, 80),
     subtitle: String(data.subtitle ?? '').slice(0, 140),
@@ -337,11 +369,19 @@ function normalizeRoutineDoc(
     habits,
     updatedAt: String(data.updatedAt ?? new Date().toISOString()).slice(0, 40),
   };
+  if (routineScripture) {
+    normalized.scripture = routineScripture;
+  }
+  return normalized;
 }
 
 function normalizeCheckinDoc(
   data: Record<string, unknown>
 ): DailyCheckin | null {
+  if (!matchesCurrentApp(data)) {
+    return null;
+  }
+
   const dateKey = String(data.dateKey ?? '');
   if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dateKey)) {
     return null;
@@ -406,14 +446,16 @@ export async function saveUserRoutine(
   routine: RoutineConfig
 ): Promise<void> {
   if (!db) return;
-  const docId = `${uid}_${routine.period}`;
+  const docId = getRoutineDocId(uid, routine.period);
   const path = `routines/${docId}`;
   const ambientSound: AmbientSoundKey = VALID_SOUNDS.has(routine.ambientSound)
     ? routine.ambientSound
     : routine.period;
 
+  const routineScripture = sanitizeScripture(routine.scripture);
   const payload: FirestoreRoutineDoc = {
     ownerId: uid,
+    appId: CURRENT_APP_ID,
     period: routine.period,
     title: routine.title.trim().slice(0, 80) || 'Daily Ritual',
     subtitle: (routine.subtitle || '').trim().slice(0, 140),
@@ -422,6 +464,9 @@ export async function saveUserRoutine(
     habits: routine.habits.slice(0, 25).map(sanitizeHabit),
     updatedAt: new Date().toISOString(),
   };
+  if (routineScripture) {
+    payload.scripture = routineScripture;
+  }
 
   try {
     await setDoc(doc(db, 'routines', docId), payload);
@@ -467,7 +512,7 @@ export async function saveUserCheckin(
   checkin: DailyCheckin
 ): Promise<void> {
   if (!db) return;
-  const docId = `${uid}_${checkin.dateKey}`;
+  const docId = getCheckinDocId(uid, checkin.dateKey);
   const path = `checkins/${docId}`;
 
   const completedHabitIds = Array.from(new Set(checkin.completedHabitIds)).slice(
@@ -485,6 +530,7 @@ export async function saveUserCheckin(
 
   const payload: FirestoreCheckinDoc = {
     ownerId: uid,
+    appId: CURRENT_APP_ID,
     dateKey: checkin.dateKey,
     completedHabitIds,
     completedPeriods,

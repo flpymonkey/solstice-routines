@@ -42,6 +42,7 @@ from bake_aux_maps import (  # noqa: E402
     load_fitted_plate,
     load_scenes_config,
     normalize_rgb_color,
+    resolve_brand_paths,
     resolve_plate_path,
 )
 
@@ -699,12 +700,18 @@ def render_single_scene(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Render 2.5D painterly Solstice scenes to MP4 & WebP.")
+    parser = argparse.ArgumentParser(description="Render 2.5D painterly scenes to MP4 & WebP.")
+    parser.add_argument(
+        "--brand",
+        type=str,
+        default="",
+        help="Optional brand slug (e.g. 'selah') using pipeline/brands/<brand>/ -> brands/<brand>/scenes/.",
+    )
     parser.add_argument(
         "--scenes-json",
         type=Path,
-        default=DEFAULT_SCENES_JSON,
-        help="Path to scenes.json manifest.",
+        default=None,
+        help="Path to scenes.json manifest (overrides --brand default).",
     )
     parser.add_argument(
         "--only",
@@ -723,14 +730,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    config = load_scenes_config(args.scenes_json)
+    paths = resolve_brand_paths(args.brand)
+    scenes_json = args.scenes_json or paths["scenes_json"]
+    config = load_scenes_config(scenes_json)
     selected = {k.strip() for k in args.only.split(",") if k.strip()} or None
 
     for scene in config["scenes"]:
         key = scene["key"]
         if selected is not None and key not in selected:
             continue
-        res = render_single_scene(scene, config, crf=args.crf)
+        res = render_single_scene(
+            scene,
+            config,
+            crf=args.crf,
+            plates_dir=paths["plates_dir"],
+            aux_dir=paths["aux_dir"],
+            out_dir=paths["assets_dir"],
+            stills_root=paths["stills_dir"],
+        )
         print(
             f"[render] {res['key']:<18} | {res['mp4_kb']:>6.1f} KB mp4 | "
             f"{res['webp_kb']:>5.1f} KB webp | {res['elapsed_s']:>5.2f}s"

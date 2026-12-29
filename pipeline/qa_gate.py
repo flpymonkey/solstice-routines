@@ -32,7 +32,12 @@ PIPELINE_DIR = Path(__file__).resolve().parent
 if str(PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(PIPELINE_DIR))
 
-from bake_aux_maps import DEFAULT_SCENES_JSON, PROJECT_ROOT, load_scenes_config  # noqa: E402
+from bake_aux_maps import (  # noqa: E402
+    DEFAULT_SCENES_JSON,
+    PROJECT_ROOT,
+    load_scenes_config,
+    resolve_brand_paths,
+)
 
 ASSETS_SCENES_DIR = PROJECT_ROOT / "assets" / "scenes"
 DEFAULT_REPORT_PATH = PROJECT_ROOT / "docs" / "scene-qa-report.md"
@@ -440,8 +445,9 @@ def run_qa_gate(
     report_path: Path = DEFAULT_REPORT_PATH,
     max_kb: float = 900.0,
     max_seam_mean: float = 2.2,
+    assets_dir: Path = ASSETS_SCENES_DIR,
 ) -> tuple[bool, list[dict[str, Any]]]:
-    """Audit all (or selected) scenes and write docs/scene-qa-report.md."""
+    """Audit all (or selected) scenes and write the Markdown QA report."""
     config = load_scenes_config(scenes_json)
     width = int(config["width"])
     height = int(config["height"])
@@ -463,6 +469,7 @@ def run_qa_gate(
                 expected_frames=frames,
                 max_kb=max_kb,
                 max_seam_mean=max_seam_mean,
+                assets_dir=assets_dir,
             )
         )
 
@@ -474,10 +481,16 @@ def run_qa_gate(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run reels-motion-reviewer QA gate on rendered Solstice scenes.")
-    parser.add_argument("--scenes-json", type=Path, default=DEFAULT_SCENES_JSON)
+    parser = argparse.ArgumentParser(description="Run reels-motion-reviewer QA gate on rendered scenes.")
+    parser.add_argument(
+        "--brand",
+        type=str,
+        default="",
+        help="Optional brand slug (e.g. 'selah') auditing brands/<brand>/scenes/.",
+    )
+    parser.add_argument("--scenes-json", type=Path, default=None)
     parser.add_argument("--only", type=str, default="", help="Comma-separated scene keys to audit.")
-    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT_PATH)
+    parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--max-kb", type=float, default=900.0)
     parser.add_argument("--max-seam", type=float, default=2.2)
     return parser.parse_args(argv)
@@ -485,13 +498,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    paths = resolve_brand_paths(args.brand)
+    scenes_json = args.scenes_json or paths["scenes_json"]
+    report_path = args.report or paths["report_path"]
     only = [k.strip() for k in args.only.split(",") if k.strip()] or None
     passed_all, _ = run_qa_gate(
-        scenes_json=args.scenes_json,
+        scenes_json=scenes_json,
         only_keys=only,
-        report_path=args.report,
+        report_path=report_path,
         max_kb=args.max_kb,
         max_seam_mean=args.max_seam,
+        assets_dir=paths["assets_dir"],
     )
     return 0 if passed_all else 1
 

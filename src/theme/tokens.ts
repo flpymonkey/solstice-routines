@@ -448,8 +448,14 @@ export const THEMES: Record<TimePeriod, CircadianTheme> = {
   },
 };
 
+let activeThemes: Record<TimePeriod, CircadianTheme> = THEMES;
+
+export function setActiveThemes(themes: Record<TimePeriod, CircadianTheme>): void {
+  activeThemes = themes;
+}
+
 export function getTheme(period: TimePeriod): CircadianTheme {
-  return THEMES[period];
+  return activeThemes[period] ?? THEMES[period];
 }
 
 export function getCurrentTimePeriod(date: Date = new Date()): TimePeriod {
