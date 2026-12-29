@@ -300,34 +300,40 @@ export function HabitCard({
   const hasEditActions = Boolean(onMoveUp || onMoveDown || onEdit || onDelete);
   const renderArtPeek = showArtPeek && !editMode;
 
-  const peekVeilColors = useMemo<[string, string, string, string]>(() => {
+  const peekVeilColors = useMemo<
+    [string, string, string, string, string]
+  >(() => {
     if (isCompletedRow) {
       return theme.isDark
         ? [
-            'rgba(23, 39, 46, 0.86)',
-            'rgba(23, 39, 46, 0.68)',
-            'rgba(23, 39, 46, 0.34)',
-            'rgba(23, 39, 46, 0.14)',
+            'rgba(27, 42, 50, 1)',
+            'rgba(27, 42, 50, 1)',
+            'rgba(27, 42, 50, 0.74)',
+            'rgba(27, 42, 50, 0.28)',
+            'rgba(27, 42, 50, 0.06)',
           ]
         : [
-            'rgba(232, 245, 238, 0.88)',
-            'rgba(232, 245, 238, 0.68)',
-            'rgba(232, 245, 238, 0.30)',
-            'rgba(232, 245, 238, 0.12)',
+            'rgba(228, 242, 235, 1)',
+            'rgba(228, 242, 235, 1)',
+            'rgba(228, 242, 235, 0.74)',
+            'rgba(228, 242, 235, 0.26)',
+            'rgba(228, 242, 235, 0.06)',
           ];
     }
     return theme.isDark
       ? [
-          'rgba(22, 26, 48, 0.82)',
-          'rgba(22, 26, 48, 0.60)',
-          'rgba(22, 26, 48, 0.24)',
-          'rgba(22, 26, 48, 0.08)',
+          'rgba(30, 34, 61, 1)',
+          'rgba(30, 34, 61, 1)',
+          'rgba(30, 34, 61, 0.68)',
+          'rgba(30, 34, 61, 0.22)',
+          'rgba(30, 34, 61, 0)',
         ]
       : [
-          'rgba(255, 250, 245, 0.84)',
-          'rgba(255, 250, 245, 0.62)',
-          'rgba(255, 250, 245, 0.22)',
-          'rgba(255, 250, 245, 0.06)',
+          'rgba(255, 255, 255, 1)',
+          'rgba(255, 255, 255, 1)',
+          'rgba(255, 255, 255, 0.68)',
+          'rgba(255, 255, 255, 0.20)',
+          'rgba(255, 255, 255, 0)',
         ];
   }, [isCompletedRow, theme.isDark]);
 
@@ -353,7 +359,7 @@ export function HabitCard({
           theme.shadows.card,
         ]}
       >
-        {/* Full-card painterly backdrop with soft left-to-right readability glaze */}
+        {/* Seamless right-aligned painterly backdrop dissolving smoothly into card surface on the left */}
         {renderArtPeek ? (
           <View pointerEvents="none" style={styles.artPeekClip}>
             <Image
@@ -364,17 +370,17 @@ export function HabitCard({
                 {
                   opacity: isCompletedRow
                     ? theme.isDark
-                      ? 0.48
-                      : 0.40
+                      ? 0.55
+                      : 0.45
                     : theme.isDark
-                    ? 0.82
-                    : 0.72,
+                    ? 0.88
+                    : 0.82,
                 },
               ]}
             />
             <LinearGradient
               colors={peekVeilColors}
-              locations={[0, 0.44, 0.76, 1]}
+              locations={[0, 0.34, 0.56, 0.78, 1]}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={StyleSheet.absoluteFill}
@@ -663,7 +669,7 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    width: '62%',
+    width: '74%',
     height: '100%',
   },
   topRow: {
