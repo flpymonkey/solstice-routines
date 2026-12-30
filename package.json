@@ -22,6 +22,10 @@
     "scenes:build:selah": "python3 pipeline/build_scenes.py --brand selah --workers 4",
     "scenes:qa": "python3 pipeline/qa_gate.py",
     "scenes:qa:selah": "python3 pipeline/qa_gate.py --brand selah",
+    "update:solstice": "APP_FLAVOR=solstice npx eas-cli update --channel solstice",
+    "update:solstice:dev": "APP_FLAVOR=solstice npx eas-cli update --channel solstice-dev",
+    "update:selah": "APP_FLAVOR=selah npx eas-cli update --channel selah",
+    "update:selah:dev": "APP_FLAVOR=selah npx eas-cli update --channel selah-dev",
     "android": "expo run:android"
   },
   "dependencies": {
@@ -35,6 +39,7 @@
     "expo-linear-gradient": "~14.0.1",
     "expo-status-bar": "~2.0.0",
     "expo-system-ui": "~4.0.9",
+    "expo-updates": "~0.27.5",
     "express": "^4.21.1",
     "firebase": "^11.0.0",
     "react": "18.3.1",

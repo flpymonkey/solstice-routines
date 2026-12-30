@@ -14,6 +14,8 @@ if (!fs.existsSync(metaPath)) {
 const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
 const appGroup = meta.appGroup || `group.${meta.bundleIdentifier}`;
 const appleTeamId = (process.env.APPLE_TEAM_ID || '').trim() || undefined;
+const easProjectId =
+  (meta.easProjectId || process.env.EAS_PROJECT_ID || '').trim() || undefined;
 
 const iconPath = `./brands/${flavor}/assets/icon.png`;
 const splashPath = `./brands/${flavor}/assets/splash-icon.png`;
@@ -30,6 +32,15 @@ module.exports = {
     name: meta.name,
     slug: meta.slug,
     version: '1.0.0',
+    runtimeVersion: {
+      policy: 'appVersion',
+    },
+    updates: {
+      enabled: true,
+      checkAutomatically: 'ON_LOAD',
+      fallbackToCacheTimeout: 0,
+      ...(easProjectId ? { url: `https://u.expo.dev/${easProjectId}` } : {}),
+    },
     orientation: 'portrait',
     icon: iconPath,
     userInterfaceStyle: 'light',
@@ -78,6 +89,7 @@ module.exports = {
     extra: {
       appFlavor: meta.id,
       appGroup,
+      ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
     },
   },
 };

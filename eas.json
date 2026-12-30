@@ -7,6 +7,7 @@
     "solstice-dev": {
       "developmentClient": true,
       "distribution": "internal",
+      "channel": "solstice-dev",
       "env": {
         "APP_FLAVOR": "solstice"
       },
@@ -16,6 +17,7 @@
     },
     "solstice-ios": {
       "distribution": "store",
+      "channel": "solstice",
       "env": {
         "APP_FLAVOR": "solstice"
       }
@@ -23,6 +25,7 @@
     "selah-dev": {
       "developmentClient": true,
       "distribution": "internal",
+      "channel": "selah-dev",
       "env": {
         "APP_FLAVOR": "selah"
       },
@@ -32,6 +35,7 @@
     },
     "selah-ios": {
       "distribution": "store",
+      "channel": "selah",
       "env": {
         "APP_FLAVOR": "selah"
       }

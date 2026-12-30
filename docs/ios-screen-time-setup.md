@@ -50,3 +50,21 @@ eas build --platform ios --profile selah-dev
 eas build --platform ios --profile solstice-ios
 eas build --platform ios --profile selah-ios
 ```
+
+## Over-the-Air Updates (EAS Update — No App Store Needed)
+
+Once your iPhone has a native build installed, push JS/UI/verse/theme updates directly over-the-air on isolated per-flavor channels:
+
+1. **One-time project link** (run once per Expo project, or set `"easProjectId"` in `brands/<flavor>/app-meta.json`):
+   ```bash
+   eas login
+   APP_FLAVOR=solstice npx eas-cli init
+   # Add the returned projectId to brands/solstice/app-meta.json ("easProjectId": "...")
+   # Repeat for APP_FLAVOR=selah with its own projectId in brands/selah/app-meta.json
+   ```
+2. **Publish instant OTA updates:**
+   ```bash
+   npm run update:solstice -- --message "Morning polish"
+   npm run update:selah -- --message "New Advent verses"
+   ```
+
