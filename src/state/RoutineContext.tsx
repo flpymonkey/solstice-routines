@@ -37,6 +37,8 @@ import {
   RoutinePeriod,
   ScripturePassage,
 } from '../types/routine';
+import { readLocalJSON, writeLocalJSON } from './localStore';
+import { computeStreak, type StreakSummary } from './streak';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -121,6 +123,24 @@ export interface RoutineContextValue {
   triggerSignInAndSync: () => Promise<void>;
   retrySync: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Daily streak derived from check-in history (a day counts once any period is fully complete). */
+  streak: StreakSummary;
+  /** Full-screen celebration queued when a period was just completed for the first time today. */
+  pendingCelebration: PeriodCelebration | null;
+  dismissCelebration: () => void;
+}
+
+export interface PeriodCelebration {
+  id: string;
+  period: RoutinePeriod;
+  dateKey: string;
+  streak: number;
+  previousStreak: number;
+  isNewBest: boolean;
+  /** True when this completion is what made today count toward the streak. */
+  firstOfDay: boolean;
+  completedPeriods: RoutinePeriod[];
+  week: StreakSummary['week'];
 }
 
 function createEmptyCheckin(dateKey: string): DailyCheckin {
@@ -238,6 +258,93 @@ export function RoutineProvider({
     () => checkins[todayDateKey] ?? createEmptyCheckin(todayDateKey),
     [checkins, todayDateKey]
   );
+
+  // ── Streaks & period celebrations ────────────────────────────────────────
+  const checkinsStorageKey = `${brand.meta.id}:checkins:v1`;
+  const celebratedStorageKey = `${brand.meta.id}:celebrated:v1`;
+  const celebratedRef = useRef<Set<string>>(new Set());
+  const localHydratedRef = useRef<boolean>(false);
+  const [pendingCelebration, setPendingCelebration] =
+    useState<PeriodCelebration | null>(null);
+
+  const dismissCelebration = useCallback(() => {
+    setPendingCelebration(null);
+  }, []);
+
+  const streak = useMemo<StreakSummary>(
+    () => computeStreak(checkins, todayDateKey),
+    [checkins, todayDateKey]
+  );
+
+  // Hydrate locally persisted history once on mount (merging with any taps made meanwhile).
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([
+      readLocalJSON<Record<string, DailyCheckin>>(checkinsStorageKey),
+      readLocalJSON<string[]>(celebratedStorageKey),
+    ]).then(([stored, celebrated]) => {
+      if (cancelled) return;
+      if (Array.isArray(celebrated)) {
+        for (const key of celebrated) celebratedRef.current.add(key);
+      }
+      if (stored && typeof stored === 'object') {
+        const merged: Record<string, DailyCheckin> = { ...checkinsRef.current };
+        for (const [key, saved] of Object.entries(stored)) {
+          if (!saved || !Array.isArray(saved.completedHabitIds)) continue;
+          const live = merged[key];
+          if (!live) {
+            merged[key] = {
+              ...saved,
+              completedPeriods: Array.isArray(saved.completedPeriods)
+                ? saved.completedPeriods
+                : [],
+            };
+            continue;
+          }
+          const ids = Array.from(
+            new Set([...saved.completedHabitIds, ...live.completedHabitIds])
+          );
+          merged[key] = {
+            ...saved,
+            ...live,
+            completedHabitIds: ids,
+            completedPeriods:
+              key === todayDateKeyRef.current
+                ? computeCompletedPeriods(ids, routinesRef.current)
+                : Array.from(
+                    new Set([
+                      ...(saved.completedPeriods ?? []),
+                      ...live.completedPeriods,
+                    ])
+                  ),
+            mood: live.mood || saved.mood || '',
+            reflection: live.reflection || saved.reflection || '',
+          };
+        }
+        checkinsRef.current = merged;
+        setCheckins(merged);
+      }
+      localHydratedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkinsStorageKey, celebratedStorageKey]);
+
+  // Persist history locally (last ~400 days) whenever it changes.
+  useEffect(() => {
+    if (!localHydratedRef.current) return;
+    const keys = Object.keys(checkins).sort().slice(-400);
+    const trimmed: Record<string, DailyCheckin> = {};
+    for (const key of keys) {
+      const c = checkins[key];
+      if (c.completedHabitIds.length > 0 || c.completedPeriods.length > 0 || c.mood || c.reflection) {
+        trimmed[key] = c;
+      }
+    }
+    void writeLocalJSON(checkinsStorageKey, trimmed);
+  }, [checkins, checkinsStorageKey]);
 
   // Midnight rollover & real-time circadian period tracker.
   const refreshClock = useCallback(() => {
@@ -530,8 +637,35 @@ export function RoutineProvider({
       });
 
       persistCheckinIfSignedIn(nextCheckin);
+
+      if (justCompletedPeriod) {
+        const celebrationKey = `${dateKey}:${period}`;
+        if (!celebratedRef.current.has(celebrationKey)) {
+          celebratedRef.current.add(celebrationKey);
+          const keep = Array.from(celebratedRef.current).slice(-60);
+          celebratedRef.current = new Set(keep);
+          void writeLocalJSON(celebratedStorageKey, keep);
+
+          const before = computeStreak(
+            { ...checkinsRef.current, [dateKey]: currentToday },
+            dateKey
+          );
+          const after = computeStreak(checkinsRef.current, dateKey);
+          setPendingCelebration({
+            id: `${celebrationKey}:${Date.now()}`,
+            period,
+            dateKey,
+            streak: after.current,
+            previousStreak: before.todayCounted ? after.current : before.current,
+            isNewBest: after.current > 1 && after.current > before.best,
+            firstOfDay: !before.todayCounted,
+            completedPeriods: nextCompletedPeriods,
+            week: after.week,
+          });
+        }
+      }
     },
-    [persistCheckinIfSignedIn]
+    [persistCheckinIfSignedIn, celebratedStorageKey]
   );
 
   const completePeriodRitual = useCallback(
@@ -1129,8 +1263,14 @@ export function RoutineProvider({
       triggerSignInAndSync,
       retrySync,
       signOut,
+      streak,
+      pendingCelebration,
+      dismissCelebration,
     }),
     [
+      streak,
+      pendingCelebration,
+      dismissCelebration,
       activePeriod,
       currentRealPeriod,
       setActivePeriod,

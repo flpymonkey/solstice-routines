@@ -94,6 +94,7 @@ export function RhythmSheet({
     triggerSignInAndSync,
     retrySync,
     signOut,
+    streak,
   } = useRoutines();
 
   const sheetOpacity = useRef(new Animated.Value(0)).current;
@@ -289,11 +290,13 @@ export function RhythmSheet({
                   { color: theme.colors.textSecondary },
                 ]}
               >
-                {rhythmDaysCount === 0
-                  ? brand.copy.rhythmSheetSubtitle
-                  : `${rhythmDaysCount} ${
-                      rhythmDaysCount === 1 ? 'day' : 'days'
-                    } tended — ${brand.copy.rhythmSheetSubtitle.toLowerCase()}.`}
+                {streak.current > 0
+                  ? `${streak.current}-day streak · best ${streak.best} — ${brand.copy.rhythmSheetSubtitle.toLowerCase()}.`
+                  : rhythmDaysCount === 0
+                    ? brand.copy.rhythmSheetSubtitle
+                    : `${rhythmDaysCount} ${
+                        rhythmDaysCount === 1 ? 'day' : 'days'
+                      } tended — ${brand.copy.rhythmSheetSubtitle.toLowerCase()}.`}
               </Text>
             </View>
             <Pressable

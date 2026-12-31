@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { soundEngine, useSoundEngine } from '../audio';
 import { CircadianHorizon } from '../components/art';
+import { PeriodCelebrationOverlay } from '../components/celebration/PeriodCelebrationOverlay';
 import {
   AmbientMotes,
   CrossFadeView,
@@ -67,6 +68,17 @@ function SoundWaveGlyph({
         strokeWidth={1.7}
         strokeLinecap="round"
         opacity={active ? 1 : 0.72}
+      />
+    </Svg>
+  );
+}
+
+function StreakFlameGlyph({ color }: { color: string }): React.ReactElement {
+  return (
+    <Svg width={12} height={14} viewBox="0 0 12 14">
+      <Path
+        d="M6 0.8C7.4 2.9 10.6 5.2 10.6 8.6C10.6 11.3 8.6 13.2 6 13.2C3.4 13.2 1.4 11.3 1.4 8.6C1.4 6.9 2.3 5.6 3.3 4.7C3.4 6 4 6.9 4.9 7.2C4.6 4.9 5.1 2.6 6 0.8Z"
+        fill={color}
       />
     </Svg>
   );
@@ -130,6 +142,9 @@ export function TodayScreen(): React.ReactElement {
     triggerSignInAndSync,
     retrySync,
     signOut,
+    streak,
+    pendingCelebration,
+    dismissCelebration,
   } = useRoutines();
 
   const [guidedVisible, setGuidedVisible] = useState<boolean>(false);
@@ -194,13 +209,17 @@ export function TodayScreen(): React.ReactElement {
     prevCompletionRef.current = { period: activePeriod, done: isNowComplete };
   }, [activePeriod, completedCount, totalCount]);
 
-  const rhythmDaysCount = useMemo(
-    () =>
-      Object.values(checkins).filter(
-        (c) => c.completedHabitIds.length > 0 || c.completedPeriods.length > 0
-      ).length,
-    [checkins]
-  );
+  // Let the check-off micro-animation land, then open the full-screen celebration
+  // (deferred until the guided ritual has closed so the two never stack).
+  const [celebrationReady, setCelebrationReady] = useState<boolean>(false);
+  useEffect(() => {
+    if (!pendingCelebration || guidedVisible) {
+      setCelebrationReady(false);
+      return;
+    }
+    const id = setTimeout(() => setCelebrationReady(true), 650);
+    return () => clearTimeout(id);
+  }, [pendingCelebration, guidedVisible]);
 
   const primaryCtaLabel = useMemo(() => {
     if (totalCount === 0) return brand.copy.emptyRoutineAction;
@@ -367,7 +386,7 @@ export function TodayScreen(): React.ReactElement {
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
-                  accessibilityLabel={`Open ${brand.copy.rhythmSheetTitle.toLowerCase()} overview`}
+                  accessibilityLabel={`Open ${brand.copy.rhythmSheetTitle.toLowerCase()} overview${streak.current > 0 ? `, ${streak.current} day streak` : ''}`}
                   style={({ pressed }) => [
                     styles.frostedPill,
                     {
@@ -378,15 +397,25 @@ export function TodayScreen(): React.ReactElement {
                     },
                   ]}
                 >
-                  <LanternStarGlyph color={theme.colors.accentPrimary} />
+                  {streak.current > 0 ? (
+                    <StreakFlameGlyph
+                      color={
+                        streak.todayCounted
+                          ? theme.colors.accentWarm
+                          : theme.colors.textMuted
+                      }
+                    />
+                  ) : (
+                    <LanternStarGlyph color={theme.colors.accentPrimary} />
+                  )}
                   <Text
                     style={[
                       typography.caption,
                       { color: theme.colors.textPrimary, fontWeight: '600' },
                     ]}
                   >
-                    {rhythmDaysCount > 0
-                      ? `${brand.copy.rhythmButton} · ${rhythmDaysCount}`
+                    {streak.current > 0
+                      ? `${brand.copy.rhythmButton} · ${streak.current}`
                       : brand.copy.rhythmButton}
                   </Text>
                 </Pressable>
@@ -1020,6 +1049,12 @@ export function TodayScreen(): React.ReactElement {
       <SettingsSheet
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
+      />
+
+      <PeriodCelebrationOverlay
+        celebration={pendingCelebration}
+        ready={celebrationReady}
+        onDismiss={dismissCelebration}
       />
     </View>
   );

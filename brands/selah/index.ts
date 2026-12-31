@@ -323,6 +323,38 @@ export const brandConfig: BrandConfig = {
         replay: 'Replay Examen',
       },
     },
+    streak: {
+      unitSingular: 'day of faithfulness',
+      unitPlural: 'days of faithfulness',
+      periodCompleteTitles: {
+        morning: 'Morning offered to God',
+        afternoon: 'Midday pause kept',
+        evening: 'Examen complete',
+      },
+      fullDayTitle: 'A whole day surrendered to Him',
+      beginLine: 'A new season of faithfulness begins today. His mercies meet you again tomorrow.',
+      extendedLine: '{n} days walking with Him. Small, steady faithfulness is becoming fruit.',
+      keptLine: 'Today is already kept — this is overflow, received with gratitude.',
+      newBestLabel: 'Longest season yet',
+      continueCta: 'Go in peace',
+      verses: {
+        morning: {
+          reference: 'Lamentations 3:22–23',
+          text: 'His mercies never come to an end; they are new every morning. Great is Your faithfulness!',
+          translation: 'BSB',
+        },
+        afternoon: {
+          reference: 'Galatians 6:9',
+          text: 'Let us not grow weary in well-doing, for in due time we will reap a harvest, if we do not give up.',
+          translation: 'BSB',
+        },
+        evening: {
+          reference: 'Psalm 4:8',
+          text: 'I will lie down and sleep in peace, for You alone, O LORD, make me dwell in safety.',
+          translation: 'BSB',
+        },
+      },
+    },
     celebrationHeadlines: {
       morning: 'Your morning is anchored in grace',
       afternoon: 'Your heart is restored in peace',

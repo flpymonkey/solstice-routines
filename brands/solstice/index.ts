@@ -45,6 +45,21 @@ export const brandConfig: BrandConfig = {
         replay: 'Replay Unwind',
       },
     },
+    streak: {
+      unitSingular: 'day streak',
+      unitPlural: 'day streak',
+      periodCompleteTitles: {
+        morning: 'Morning complete',
+        afternoon: 'Afternoon complete',
+        evening: 'Evening complete',
+      },
+      fullDayTitle: 'A whole day, fully lived',
+      beginLine: 'A new streak begins today. Come back tomorrow to keep it glowing.',
+      extendedLine: '{n} days in a row. Your rhythm is becoming who you are.',
+      keptLine: 'Today already counts — this one is pure bonus light.',
+      newBestLabel: 'New personal best',
+      continueCta: 'Carry this forward',
+    },
     celebrationHeadlines: {
       morning: 'Your morning is set in light',
       afternoon: 'Your afternoon feels steady',

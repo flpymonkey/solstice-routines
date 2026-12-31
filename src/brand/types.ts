@@ -99,7 +99,28 @@ export interface BrandFeatures {
   dailyAnchorVerse: boolean;
 }
 
+export interface BrandStreakCopy {
+  /** Small caps label under the big number, e.g. "day streak". */
+  unitSingular: string;
+  unitPlural: string;
+  /** Big headline per period, e.g. "Morning complete". */
+  periodCompleteTitles: Record<RoutinePeriod, string>;
+  /** Headline when all three periods are done today. */
+  fullDayTitle: string;
+  /** Line shown when this completion started a brand-new streak (streak === 1). */
+  beginLine: string;
+  /** Line shown when this completion extended the streak; `{n}` is replaced. */
+  extendedLine: string;
+  /** Line shown when today already counted (second/third period). */
+  keptLine: string;
+  newBestLabel: string;
+  continueCta: string;
+  /** Optional per-period verse shown under the headline (Christian skin). */
+  verses?: Record<RoutinePeriod, ScripturePassage>;
+}
+
 export interface BrandCopy {
+  streak: BrandStreakCopy;
   periodLabels: Record<RoutinePeriod, string>;
   periodGreetings: Record<RoutinePeriod, string>;
   periodCtaLabels: Record<
