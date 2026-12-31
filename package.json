@@ -26,6 +26,9 @@
     "update:solstice:dev": "APP_FLAVOR=solstice npx eas-cli update --channel solstice-dev",
     "update:selah": "APP_FLAVOR=selah npx eas-cli update --channel selah",
     "update:selah:dev": "APP_FLAVOR=selah npx eas-cli update --channel selah-dev",
+    "deploy:vercel:solstice": "npm run build:solstice && node scripts/deploy-vercel.js solstice",
+    "deploy:vercel:selah": "npm run build:selah && node scripts/deploy-vercel.js selah",
+    "deploy:vercel:all": "npm run build:all && node scripts/deploy-vercel.js solstice && node scripts/deploy-vercel.js selah",
     "android": "expo run:android"
   },
   "dependencies": {

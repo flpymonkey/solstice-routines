@@ -95,6 +95,11 @@ fs.writeFileSync(
   'utf8'
 );
 
+const vercelJsonSrc = path.join(rootDir, 'vercel.json');
+if (fs.existsSync(vercelJsonSrc)) {
+  fs.copyFileSync(vercelJsonSrc, path.join(outDir, 'vercel.json'));
+}
+
 console.log(
   `Built "${meta.name}" cleanly with ${requiredKeys.length} core scenes` +
     (copiedPackSummary.length > 0
