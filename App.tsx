@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BrandProvider } from './src/brand';
 import { ArtPackProvider, useArtPacks } from './src/purchases';
 import { TodayScreen } from './src/screens/TodayScreen';
+import { ReminderProvider } from './src/reminders';
 import { MorningShieldProvider } from './src/shield';
 import { RoutineProvider, useRoutines } from './src/state/RoutineContext';
 import { ThemeProvider, useTheme } from './src/theme';
@@ -39,9 +40,11 @@ export default function App(): React.ReactElement {
       <BrandProvider>
         <ArtPackProvider>
           <RoutineProvider>
-            <MorningShieldProvider>
-              <ThemedShell />
-            </MorningShieldProvider>
+            <ReminderProvider>
+              <MorningShieldProvider>
+                <ThemedShell />
+              </MorningShieldProvider>
+            </ReminderProvider>
           </RoutineProvider>
         </ArtPackProvider>
       </BrandProvider>

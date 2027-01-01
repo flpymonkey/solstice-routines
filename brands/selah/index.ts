@@ -323,6 +323,20 @@ export const brandConfig: BrandConfig = {
         replay: 'Replay Examen',
       },
     },
+    reminders: {
+      titles: {
+        morning: 'Begin your day with Him',
+        afternoon: 'Pause and abide',
+        evening: 'Rest in His peace',
+      },
+      bodyTemplate: '{routine} awaits · {steps} {noun}, {minutes} min.',
+      streakLine: '{n} days of faithfulness 🔥',
+      settingsTitle: 'Daily reminders',
+      settingsDescription: 'A gentle call to prayer at each time you set — skipped once it’s kept.',
+      allowCta: 'Allow notifications',
+      deniedHelp: 'Notifications are blocked. Allow them for this app in your device or browser settings.',
+      quietHelp: 'Arriving quietly in Notification Center. Tap “Keep” on one to get banners.',
+    },
     streak: {
       unitSingular: 'day of faithfulness',
       unitPlural: 'days of faithfulness',

@@ -28,6 +28,7 @@ import {
   RitualProgressRing,
 } from '../components/ui';
 import { useBrand } from '../brand';
+import { useReminders } from '../reminders';
 import { useMorningShield } from '../shield';
 import { useRoutines } from '../state/RoutineContext';
 import {
@@ -147,6 +148,7 @@ export function TodayScreen(): React.ReactElement {
     dismissCelebration,
   } = useRoutines();
 
+  const { promptFromGesture } = useReminders();
   const [guidedVisible, setGuidedVisible] = useState<boolean>(false);
   const [guidedStartIndex, setGuidedStartIndex] = useState<number>(0);
   const [customizeVisible, setCustomizeVisible] = useState<boolean>(false);
@@ -278,6 +280,7 @@ export function TodayScreen(): React.ReactElement {
       startIdx = firstUnfinished >= 0 ? firstUnfinished : 0;
     }
 
+    promptFromGesture();
     setGuidedStartIndex(startIdx);
     void soundEngine.playSfx('ritual_start');
     setGuidedVisible(true);
@@ -669,9 +672,10 @@ export function TodayScreen(): React.ReactElement {
                     icon={habit.icon}
                     scripture={habit.scripture}
                     completed={completedSet.has(habit.id)}
-                    onToggleComplete={() =>
-                      toggleHabitComplete(activePeriod, habit.id)
-                    }
+                    onToggleComplete={() => {
+                      promptFromGesture();
+                      toggleHabitComplete(activePeriod, habit.id);
+                    }}
                     onPress={() => handleLaunchGuided(index)}
                   />
                 </StaggeredEntrance>

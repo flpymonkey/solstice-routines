@@ -119,8 +119,26 @@ export interface BrandStreakCopy {
   verses?: Record<RoutinePeriod, ScripturePassage>;
 }
 
+export interface BrandReminderCopy {
+  /** Notification title per routine. */
+  titles: Record<RoutinePeriod, string>;
+  /** Body with {routine}, {steps}, {noun}, {minutes} placeholders. */
+  bodyTemplate: string;
+  /** Appended when a streak is alive; {n} = streak days. */
+  streakLine: string;
+  settingsTitle: string;
+  settingsDescription: string;
+  /** Shown when the browser/OS hasn't granted permission yet. */
+  allowCta: string;
+  /** Shown when permission was denied at the system level. */
+  deniedHelp: string;
+  /** Shown on iOS while delivery is provisional (quiet). */
+  quietHelp: string;
+}
+
 export interface BrandCopy {
   streak: BrandStreakCopy;
+  reminders: BrandReminderCopy;
   periodLabels: Record<RoutinePeriod, string>;
   periodGreetings: Record<RoutinePeriod, string>;
   periodCtaLabels: Record<

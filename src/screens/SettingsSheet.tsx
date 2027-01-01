@@ -17,6 +17,9 @@ import { soundEngine } from '../audio';
 import { useBrand } from '../brand';
 import { CalmButton, CalmSwitch, GlassCard } from '../components/ui';
 import { useArtPacks } from '../purchases';
+import { formatReminderTime, useReminders } from '../reminders';
+import { useRoutines } from '../state/RoutineContext';
+import { ROUTINE_PERIODS } from '../types/routine';
 import {
   formatClockLabel,
   formatSelectionSummary,
@@ -69,6 +72,20 @@ function CloseIcon({ color }: { color: string }): React.ReactElement {
         strokeWidth={1.8}
         strokeLinecap="round"
       />
+    </Svg>
+  );
+}
+
+function BellGlyph({ color }: { color: string }): React.ReactElement {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M6 16V11C6 7.7 8.7 5 12 5C15.3 5 18 7.7 18 11V16L19.5 17.5H4.5L6 16Z"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path d="M10 19.5C10.4 20.4 11.1 21 12 21C12.9 21 13.6 20.4 14 19.5" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -159,6 +176,9 @@ export function SettingsSheet({
   } = useMorningShield();
 
   const copy = brand.copy.morningShield;
+  const reminders = useReminders();
+  const reminderCopy = brand.copy.reminders;
+  const { routines } = useRoutines();
   const hasApps = hasSelectedApps(settings.selectionSummary);
 
   const sheetOpacity = useRef(new Animated.Value(0)).current;
@@ -417,6 +437,103 @@ export function SettingsSheet({
                 <ChevronRightGlyph color={theme.colors.textMuted} />
               </GlassCard>
             </Pressable>
+
+            {/* Daily Reminders Card */}
+            <GlassCard style={styles.sectionCard}>
+              <View style={styles.toggleRow}>
+                <View style={[styles.iconTile, { backgroundColor: theme.colors.accentSoft }]}>
+                  <BellGlyph color={theme.colors.accentPrimary} />
+                </View>
+                <View style={styles.toggleCopy}>
+                  <Text style={[typography.titleMedium, { color: theme.colors.textPrimary }]}>
+                    {reminderCopy.settingsTitle}
+                  </Text>
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: theme.colors.textSecondary, marginTop: 4, lineHeight: 18 },
+                    ]}
+                  >
+                    {reminderCopy.settingsDescription}
+                  </Text>
+                </View>
+                <CalmSwitch
+                  value={reminders.prefs.enabled}
+                  onValueChange={(next) => {
+                    void soundEngine.playSfx('tap_wood');
+                    reminders.setEnabled(next);
+                  }}
+                  accessibilityLabel={reminderCopy.settingsTitle}
+                />
+              </View>
+
+              {reminders.prefs.enabled ? (
+                <>
+                  <View style={styles.reminderChipRow}>
+                    {ROUTINE_PERIODS.map((p) => {
+                      const on = reminders.prefs.periods[p];
+                      return (
+                        <Pressable
+                          key={p}
+                          onPress={() => {
+                            void soundEngine.playSfx('tap_wood');
+                            reminders.togglePeriod(p);
+                          }}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: on }}
+                          accessibilityLabel={`${brand.copy.periodLabels[p]} reminder at ${formatReminderTime(routines[p].reminderTime)}`}
+                          style={({ pressed }) => [
+                            styles.reminderChip,
+                            {
+                              backgroundColor: on ? theme.colors.accentSoft : 'transparent',
+                              borderColor: on ? theme.colors.accentPrimary : theme.colors.borderSubtle,
+                              opacity: pressed ? 0.85 : 1,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              typography.caption,
+                              { color: on ? theme.colors.textPrimary : theme.colors.textMuted, fontWeight: '600' },
+                            ]}
+                          >
+                            {brand.copy.periodLabels[p]}
+                          </Text>
+                          <Text
+                            style={[
+                              typography.caption,
+                              { color: on ? theme.colors.accentPrimary : theme.colors.textMuted, fontSize: 11 },
+                            ]}
+                          >
+                            {formatReminderTime(routines[p].reminderTime)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  {reminders.supported && reminders.permission === 'default' ? (
+                    <View style={styles.controlsStack}>
+                      <CalmButton
+                        label={reminderCopy.allowCta}
+                        variant="secondary"
+                        onPress={() => reminders.promptFromGesture(true)}
+                      />
+                    </View>
+                  ) : null}
+                  {reminders.permission === 'denied' ? (
+                    <Text style={[typography.caption, styles.reminderHelp, { color: theme.colors.textSecondary }]}>
+                      {reminderCopy.deniedHelp}
+                    </Text>
+                  ) : null}
+                  {reminders.permission === 'provisional' ? (
+                    <Text style={[typography.caption, styles.reminderHelp, { color: theme.colors.textSecondary }]}>
+                      {reminderCopy.quietHelp}
+                    </Text>
+                  ) : null}
+                </>
+              ) : null}
+            </GlassCard>
 
             {/* Morning App Lock (iOS Screen Time) Card */}
             <GlassCard style={styles.sectionCard}>
@@ -725,6 +842,23 @@ export function SettingsSheet({
 }
 
 const styles = StyleSheet.create({
+  reminderChipRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  reminderChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 2,
+  },
+  reminderHelp: {
+    marginTop: 10,
+    lineHeight: 18,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(14, 14, 24, 0.44)',

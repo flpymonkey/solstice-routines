@@ -85,6 +85,7 @@ module.exports = {
         },
       ],
       ['react-native-device-activity', deviceActivityPluginConfig],
+      ['expo-notifications', { color: meta.themeColor }],
     ],
     extra: {
       appFlavor: meta.id,

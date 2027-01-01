@@ -45,6 +45,20 @@ export const brandConfig: BrandConfig = {
         replay: 'Replay Unwind',
       },
     },
+    reminders: {
+      titles: {
+        morning: 'Your morning ritual is ready',
+        afternoon: 'A quiet reset is waiting',
+        evening: 'Time to unwind',
+      },
+      bodyTemplate: '{steps} gentle {noun} · {minutes} min.',
+      streakLine: 'Keep your {n}-day streak glowing 🔥',
+      settingsTitle: 'Daily reminders',
+      settingsDescription: 'A gentle nudge at each routine’s time — skipped once it’s done.',
+      allowCta: 'Allow notifications',
+      deniedHelp: 'Notifications are blocked. Allow them for this app in your device or browser settings.',
+      quietHelp: 'Arriving quietly in Notification Center. Tap “Keep” on one to get banners.',
+    },
     streak: {
       unitSingular: 'day streak',
       unitPlural: 'day streak',
