@@ -118,7 +118,13 @@ export function GuidedRitualScreen({
   onClose,
 }: GuidedRitualScreenProps): React.ReactElement {
   const insets = useSafeAreaInsets();
-  const { height: viewportHeight } = useWindowDimensions();
+  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+  // Keep guided content inside the portrait scene column on wide screens.
+  const portraitColumnWidth = Math.round(viewportHeight * (9 / 16));
+  const contentMaxWidth =
+    viewportWidth > portraitColumnWidth * 1.12
+      ? Math.max(360, Math.min(460, portraitColumnWidth))
+      : 460;
   const isCompactHeight = viewportHeight < 700;
   const brand = useBrand();
   const { effectiveThemes, getEffectiveScene } = useArtPacks();
@@ -499,6 +505,7 @@ export function GuidedRitualScreen({
             style={[
               styles.contentFrame,
               {
+                maxWidth: contentMaxWidth,
                 paddingTop: Math.max(insets.top + 12, 22),
                 paddingBottom: Math.max(insets.bottom + 16, 22),
               },
